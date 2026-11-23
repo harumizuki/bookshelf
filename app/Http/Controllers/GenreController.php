@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Genre;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
 class GenreController extends Controller
@@ -37,5 +38,16 @@ class GenreController extends Controller
         $this->authorize('update', $genre);
 
         return view('genres.edit', compact('genre'));
+    }
+
+    public function destroy(Genre $genre): RedirectResponse
+    {
+        $this->authorize('delete', $genre);
+
+        if ($genre->delete() === false) {
+            throw new \RuntimeException('Failed to delete genre.');
+        }
+
+        return redirect()->route('genres.index')->with('success', 'ジャンルを削除しました。');
     }
 }
