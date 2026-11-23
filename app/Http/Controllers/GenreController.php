@@ -1,0 +1,41 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Genre;
+use Illuminate\View\View;
+
+class GenreController extends Controller
+{
+    public function index(): View
+    {
+        $this->authorize('viewAny', Genre::class);
+
+        $genres = Genre::withCount('books')->orderBy('id')->get();
+
+        return view('genres.index', compact('genres'));
+    }
+
+    public function show(Genre $genre): View
+    {
+        $this->authorize('view', $genre);
+
+        $books = $genre->books()->with('genres')->orderBy('books.id')->paginate(10);
+
+        return view('genres.show', compact('genre', 'books'));
+    }
+
+    public function create(): View
+    {
+        $this->authorize('create', Genre::class);
+
+        return view('genres.create');
+    }
+
+    public function edit(Genre $genre): View
+    {
+        $this->authorize('update', $genre);
+
+        return view('genres.edit', compact('genre'));
+    }
+}
