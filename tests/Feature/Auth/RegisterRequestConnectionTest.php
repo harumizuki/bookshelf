@@ -18,6 +18,8 @@ class RegisterRequestConnectionTest extends TestCase
 
     private array $validatedInput = [];
 
+    private array $registrationInput = [];
+
     private int $existingEmailCount = 0;
 
     private array $presenceChecks = [];
@@ -47,38 +49,102 @@ class RegisterRequestConnectionTest extends TestCase
         Route::post('/_test/register-request', function (RegisterRequest $request) {
             $this->endpointReached = true;
             $this->validatedInput = $request->validated();
+            // The future registration Controller must explicitly select persistence input.
+            $this->registrationInput = $request->safe()->only(['name', 'email', 'password']);
 
             return response()->json(['request_class' => get_class($request)]);
         })->middleware('web');
     }
 
-    public function test_http_resolves_partial_request_and_excludes_unvalidated_credentials(): void
+    private function validInput(): array
     {
-        $this->postJson('/_test/register-request', [
-            'name' => '登録準備',
-            'email' => 'reader@example.com',
-            'password' => 'x',
-            'password_confirmation' => 'different',
-            'extra' => 'ignored',
-        ])->assertOk()->assertExactJson(['request_class' => RegisterRequest::class]);
+        return ['name' => '名', 'email' => 'reader@example.com',
+            'password' => 'abcdefgh', 'password_confirmation' => 'abcdefgh'];
+    }
 
+    public function test_validated_input_provides_explicit_registration_fields(): void
+    {
+        $input = $this->validInput();
+        $this->postJson('/_test/register-request', $input + ['extra' => 'ignored'])
+            ->assertOk()->assertExactJson(['request_class' => RegisterRequest::class]);
         $this->assertTrue($this->endpointReached);
-        $this->assertSame(['name' => '登録準備', 'email' => 'reader@example.com'], $this->validatedInput);
+        $this->assertSame($input, $this->validatedInput);
+        $this->assertSame(['name' => '名', 'email' => 'reader@example.com', 'password' => 'abcdefgh'], $this->registrationInput);
         $this->assertSame([['users', 'email', 'reader@example.com']], $this->presenceChecks);
         $this->assertGuest('web');
     }
 
-    public function test_partial_request_does_not_define_pending_password_or_length_rules(): void
+    public function test_name_length_is_not_silently_restricted(): void
     {
-        $this->assertSame([
-            'name' => ['bail', 'required', 'string'],
-            'email' => ['bail', 'required', 'string', 'email', 'unique:users,email'],
-        ], (new RegisterRequest)->rules());
+        $this->postJson('/_test/register-request', array_replace($this->validInput(), ['name' => str_repeat('名', 256)]))->assertOk();
+    }
 
-        // Passing partial validation is not permission to create a user.
-        $this->postJson('/_test/register-request', ['name' => str_repeat('名', 256), 'email' => 'reader@example.com'])
-            ->assertOk();
-        $this->assertGuest('web');
+    public static function passwords(): array
+    {
+        return [
+            'seven characters' => ['abcdefg', false, 'パスワードは8文字以上で入力してください。'],
+            'eight letters' => ['abcdefgh', true, null],
+            'numbers only' => ['12345678', true, null],
+            '72 bytes' => [str_repeat('a', 72), true, null],
+            '73 bytes' => [str_repeat('a', 73), false, 'パスワードはUTF-8で72バイト以内で入力してください。'],
+            'Japanese seven' => [str_repeat('あ', 7), false, 'パスワードは8文字以上で入力してください。'],
+            'Japanese eight' => [str_repeat('あ', 8), true, null],
+            'Japanese 72 bytes' => [str_repeat('あ', 24), true, null],
+            'Japanese 73 bytes' => [str_repeat('あ', 24).'a', false, 'パスワードはUTF-8で72バイト以内で入力してください。'],
+            'null' => [null, false, 'パスワードを入力してください。'],
+            'empty' => ['', false, 'パスワードを入力してください。'],
+            'array' => [['abcdefgh'], false, 'パスワードは文字列で入力してください。'],
+            'number' => [12345678, false, 'パスワードは文字列で入力してください。'],
+            'NUL' => ["abcd\0efgh", false, 'パスワードにNUL文字は使用できません。'],
+        ];
+    }
+
+    #[DataProvider('passwords')]
+    public function test_password_rules(mixed $password, bool $valid, ?string $message): void
+    {
+        $response = $this->postJson('/_test/register-request', array_replace($this->validInput(), [
+            'password' => $password, 'password_confirmation' => $password,
+        ]));
+        if ($valid) {
+            $response->assertOk();
+            $this->assertSame($password, $this->validatedInput['password']);
+        } else {
+            $response->assertUnprocessable()->assertJsonPath('errors.password.0', $message);
+        }
+        $this->assertSame($valid, $this->endpointReached);
+    }
+
+    public static function confirmationInputs(): array
+    {
+        return [
+            [[], '確認用パスワードを入力してください。'],
+            [['password_confirmation' => ''], '確認用パスワードを入力してください。'],
+            [['password_confirmation' => ['abcdefgh']], '確認用パスワードは文字列で入力してください。'],
+            [['password_confirmation' => 'different'], '確認用パスワードが一致しません。'],
+        ];
+    }
+
+    #[DataProvider('confirmationInputs')]
+    public function test_confirmation_errors_do_not_flash_credentials(array $confirmation, string $message): void
+    {
+        $input = $this->validInput();
+        unset($input['password_confirmation']);
+        $this->from('/register')->post('/_test/register-request', $input + $confirmation)
+            ->assertRedirect('/register')
+            ->assertSessionHasErrors(['password_confirmation' => $message])
+            ->assertSessionHas('_old_input.name', '名')
+            ->assertSessionMissing('_old_input.password')
+            ->assertSessionMissing('_old_input.password_confirmation');
+        $this->assertFalse($this->endpointReached);
+    }
+
+    public function test_missing_password_is_rejected(): void
+    {
+        $input = $this->validInput();
+        unset($input['password']);
+        $this->postJson('/_test/register-request', $input)->assertUnprocessable()
+            ->assertJsonPath('errors.password.0', 'パスワードを入力してください。');
+        $this->assertFalse($this->endpointReached);
     }
 
     public static function invalidInputs(): array
@@ -97,7 +163,7 @@ class RegisterRequestConnectionTest extends TestCase
     #[DataProvider('invalidInputs')]
     public function test_invalid_input_is_rejected_before_endpoint(array $input, string $field, string $message): void
     {
-        $this->postJson('/_test/register-request', $input)
+        $this->postJson('/_test/register-request', $input + ['password' => 'abcdefgh', 'password_confirmation' => 'abcdefgh'])
             ->assertUnprocessable()->assertJsonPath('errors.'.$field.'.0', $message);
         $this->assertFalse($this->endpointReached);
         if ($field === 'email') {
@@ -108,7 +174,7 @@ class RegisterRequestConnectionTest extends TestCase
     public function test_duplicate_email_is_rejected_using_fake_presence_verifier(): void
     {
         $this->existingEmailCount = 1;
-        $this->postJson('/_test/register-request', ['name' => '名', 'email' => 'reader@example.com'])
+        $this->postJson('/_test/register-request', $this->validInput())
             ->assertUnprocessable()
             ->assertJsonPath('errors.email.0', 'このメールアドレスは既に登録されています。');
         $this->assertFalse($this->endpointReached);

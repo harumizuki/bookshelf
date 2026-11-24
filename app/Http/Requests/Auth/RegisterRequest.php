@@ -4,10 +4,6 @@ namespace App\Http\Requests\Auth;
 
 use Illuminate\Foundation\Http\FormRequest;
 
-/**
- * Partial registration validation; not ready for a production registration route.
- * Password/confirmation rules and proposed length limits await specification review.
- */
 class RegisterRequest extends FormRequest
 {
     public function authorize(): bool
@@ -17,16 +13,37 @@ class RegisterRequest extends FormRequest
 
     public function rules(): array
     {
-        // Keep Fortify's basic name/email checks, without adopting its password defaults.
         return [
             'name' => ['bail', 'required', 'string'],
             'email' => ['bail', 'required', 'string', 'email', 'unique:users,email'],
+            'password' => [
+                'bail', 'required', 'string', 'min:8',
+                // Developer decisions for bcrypt: byte limit and no NUL bytes.
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (! is_string($value)) {
+                        return;
+                    }
+                    if (strlen($value) > 72) {
+                        $fail('パスワードはUTF-8で72バイト以内で入力してください。');
+                    }
+                    if (str_contains($value, "\0")) {
+                        $fail('パスワードにNUL文字は使用できません。');
+                    }
+                },
+            ],
+            'password_confirmation' => ['bail', 'required', 'string', 'same:password'],
         ];
     }
 
     public function messages(): array
     {
         return [
+            'password.required' => 'パスワードを入力してください。',
+            'password.string' => 'パスワードは文字列で入力してください。',
+            'password.min' => 'パスワードは8文字以上で入力してください。',
+            'password_confirmation.required' => '確認用パスワードを入力してください。',
+            'password_confirmation.string' => '確認用パスワードは文字列で入力してください。',
+            'password_confirmation.same' => '確認用パスワードが一致しません。',
             'name.required' => 'お名前を入力してください。',
             'name.string' => 'お名前は文字列で入力してください。',
             'email.required' => 'メールアドレスを入力してください。',
