@@ -14,8 +14,8 @@ class RegisterRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['bail', 'required', 'string'],
-            'email' => ['bail', 'required', 'string', 'email', 'unique:users,email'],
+            'name' => ['bail', 'required', 'string', 'max:255'],
+            'email' => ['bail', 'required', 'string', 'max:255', 'email', 'unique:users,email'],
             'password' => [
                 'bail', 'required', 'string', 'min:8',
                 // Developer decisions for bcrypt: byte limit and no NUL bytes.
@@ -44,6 +44,9 @@ class RegisterRequest extends FormRequest
             'password_confirmation.required' => '確認用パスワードを入力してください。',
             'password_confirmation.string' => '確認用パスワードは文字列で入力してください。',
             'password_confirmation.same' => '確認用パスワードが一致しません。',
+            // Developer-defined limits matching the existing VARCHAR(255) columns.
+            'name.max' => 'お名前は255文字以内で入力してください。',
+            'email.max' => 'メールアドレスは255文字以内で入力してください。',
             'name.required' => 'お名前を入力してください。',
             'name.string' => 'お名前は文字列で入力してください。',
             'email.required' => 'メールアドレスを入力してください。',

@@ -74,9 +74,74 @@ class RegisterRequestConnectionTest extends TestCase
         $this->assertGuest('web');
     }
 
-    public function test_name_length_is_not_silently_restricted(): void
+    public static function nameLengths(): array
     {
-        $this->postJson('/_test/register-request', array_replace($this->validInput(), ['name' => str_repeat('名', 256)]))->assertOk();
+        return [[255, true], [256, false]];
+    }
+
+    #[DataProvider('nameLengths')]
+    public function test_name_character_limit_over_http(int $length, bool $valid): void
+    {
+        // Japanese names distinguish character count from UTF-8 byte count.
+        $name = str_repeat('名', $length);
+        $response = $this->postJson('/_test/register-request', array_replace($this->validInput(), ['name' => $name]));
+        if ($valid) {
+            $response->assertOk();
+            $this->assertSame($name, $this->validatedInput['name']);
+        } else {
+            $response->assertUnprocessable()->assertJsonPath('errors.name.0', 'お名前は255文字以内で入力してください。');
+        }
+        $this->assertSame($valid, $this->endpointReached);
+    }
+
+    public static function emailLengths(): array
+    {
+        return [[254, null], [255, null],
+            [256, 'メールアドレスは255文字以内で入力してください。']];
+    }
+
+    #[DataProvider('emailLengths')]
+    public function test_email_format_and_maximum_length_over_http(int $length, ?string $error): void
+    {
+        // Keep the local part and individual domain labels within their format limits.
+        $email = str_repeat('a', 60).'@'.str_repeat(str_repeat('b', 50).'.', 3).str_repeat('c', $length - 214);
+        $this->assertSame($length, strlen($email));
+        $response = $this->postJson('/_test/register-request', array_replace($this->validInput(), ['email' => $email]));
+        if ($error === null) {
+            $response->assertOk();
+            $this->assertSame($email, $this->validatedInput['email']);
+            $this->assertSame([['users', 'email', $email]], $this->presenceChecks);
+        } else {
+            $response->assertUnprocessable()->assertJsonPath('errors.email.0', $error);
+            $this->assertSame([], $this->presenceChecks);
+        }
+        $this->assertSame($error === null, $this->endpointReached);
+    }
+
+    #[DataProvider('nameLengths')]
+    public function test_email_max_rule_in_isolation(int $length, bool $valid): void
+    {
+        // Isolate the actual Request's max rule: a 255-character value passes this rule,
+        // while email syntax is tested separately through the complete HTTP validation.
+        $request = new RegisterRequest;
+        $rules = array_values(array_filter($request->rules()['email'], fn ($rule) => str_starts_with($rule, 'max:')));
+        $this->assertCount(1, $rules);
+        $validator = $this->app['validator']->make(['email' => str_repeat('a', $length)], ['email' => $rules], $request->messages());
+        $this->assertSame($valid, $validator->passes());
+        if (! $valid) {
+            $this->assertSame('メールアドレスは255文字以内で入力してください。', $validator->errors()->first('email'));
+        }
+        $this->assertSame([], $this->presenceChecks);
+    }
+
+    public function test_email_domain_label_length_is_a_format_error_below_255_characters(): void
+    {
+        $email = 'reader@'.str_repeat('a', 64).'.com';
+        $this->assertLessThan(255, strlen($email));
+        $this->postJson('/_test/register-request', array_replace($this->validInput(), ['email' => $email]))
+            ->assertUnprocessable()->assertJsonPath('errors.email.0', '有効なメールアドレスを入力してください。');
+        $this->assertFalse($this->endpointReached);
+        $this->assertSame([], $this->presenceChecks);
     }
 
     public static function passwords(): array
