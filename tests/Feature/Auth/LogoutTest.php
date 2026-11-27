@@ -101,7 +101,7 @@ class LogoutTest extends TestCase
         $this->get('/logout')->assertStatus(405);
     }
 
-    public function test_only_explicit_logout_route_uses_fortify_controller(): void
+    public function test_only_explicit_login_and_logout_routes_use_fortify_controller(): void
     {
         $this->assertFalse(Fortify::$registersRoutes);
         $logout = Route::getRoutes()->getByName('logout');
@@ -113,8 +113,8 @@ class LogoutTest extends TestCase
         $fortifyRoutes = collect(Route::getRoutes()->getRoutes())->filter(
             fn ($route) => str_starts_with($route->getActionName(), 'Laravel\\Fortify\\')
         );
-        $this->assertSame(['logout'], $fortifyRoutes->pluck('uri')->values()->all());
-        $this->post('/login')->assertStatus(405);
+        $this->assertSame(['login', 'logout'], $fortifyRoutes->pluck('uri')->values()->all());
+        $this->post('/login')->assertSessionHasErrors(['email', 'password']);
         $this->post('/register')->assertSessionHasErrors(['name', 'email', 'password']);
     }
 }
