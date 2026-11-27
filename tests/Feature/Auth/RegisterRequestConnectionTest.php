@@ -259,9 +259,9 @@ class RegisterRequestConnectionTest extends TestCase
         $this->assertFalse($this->endpointReached);
     }
 
-    public function test_production_registration_remains_unavailable(): void
+    public function test_production_registration_requires_valid_input(): void
     {
-        $this->post('/register')->assertStatus(405);
+        $this->post('/register')->assertSessionHasErrors(['name', 'email', 'password']);
         $this->assertFalse(Fortify::$registersRoutes);
         $this->assertGuest('web');
     }

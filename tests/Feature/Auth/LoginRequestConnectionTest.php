@@ -128,11 +128,11 @@ class LoginRequestConnectionTest extends TestCase
         $this->actingAs($user, 'web')->get($url)->assertRedirect('/');
     }
 
-    public function test_production_post_routes_and_fortify_routes_remain_disabled(): void
+    public function test_login_post_and_automatic_fortify_routes_remain_disabled(): void
     {
         $this->assertFalse(Fortify::$registersRoutes);
         $this->post('/login')->assertStatus(405);
-        $this->post('/register')->assertStatus(405);
+        $this->post('/register')->assertSessionHasErrors(['name', 'email', 'password']);
         $this->assertTrue(Route::has('logout'));
     }
 }

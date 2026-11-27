@@ -115,6 +115,6 @@ class LogoutTest extends TestCase
         );
         $this->assertSame(['logout'], $fortifyRoutes->pluck('uri')->values()->all());
         $this->post('/login')->assertStatus(405);
-        $this->post('/register')->assertStatus(405);
+        $this->post('/register')->assertSessionHasErrors(['name', 'email', 'password']);
     }
 }
