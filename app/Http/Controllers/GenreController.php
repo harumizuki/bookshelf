@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Genre\StoreGenreRequest;
 use App\Models\Genre;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
@@ -31,6 +32,18 @@ class GenreController extends Controller
         $this->authorize('create', Genre::class);
 
         return view('genres.create');
+    }
+
+    public function store(StoreGenreRequest $request, Genre $genre): RedirectResponse
+    {
+        $this->authorize('create', Genre::class);
+
+        $genre->fill($request->validated());
+        if ($genre->save() === false) {
+            throw new \RuntimeException('Failed to create genre.');
+        }
+
+        return redirect()->route('genres.index')->with('success', 'ジャンルを登録しました。');
     }
 
     public function edit(Genre $genre): View
