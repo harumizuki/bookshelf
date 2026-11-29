@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\Genre\StoreGenreRequest;
+use App\Http\Requests\Genre\UpdateGenreRequest;
 use App\Models\Genre;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
@@ -51,6 +52,18 @@ class GenreController extends Controller
         $this->authorize('update', $genre);
 
         return view('genres.edit', compact('genre'));
+    }
+
+    public function update(UpdateGenreRequest $request, Genre $genre): RedirectResponse
+    {
+        $this->authorize('update', $genre);
+
+        $genre->fill($request->validated());
+        if ($genre->save() === false) {
+            throw new \RuntimeException('Failed to update genre.');
+        }
+
+        return redirect()->route('genres.index')->with('success', 'ジャンルを更新しました。');
     }
 
     public function destroy(Genre $genre): RedirectResponse
