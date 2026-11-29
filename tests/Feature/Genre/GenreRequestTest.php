@@ -138,6 +138,39 @@ class GenreRequestTest extends TestCase
             ->assertSessionHas('_old_input.name', '重複');
     }
 
+    public static function nameLengthBoundaries(): array
+    {
+        $cases = [];
+        foreach (['POST' => '/_test/genres', 'PUT' => '/_test/genres/7'] as $method => $url) {
+            foreach (['ASCII' => 'a', 'Japanese' => '名'] as $label => $character) {
+                foreach ([255, 256] as $length) {
+                    $cases[$method.' '.$label.' '.$length] = [$method, $url, str_repeat($character, $length), $length === 255];
+                }
+            }
+        }
+
+        return $cases;
+    }
+
+    #[DataProvider('nameLengthBoundaries')]
+    public function test_name_length_boundary_and_unique_lookup_order(string $method, string $url, string $name, bool $valid): void
+    {
+        $response = $this->json($method, $url, ['name' => $name, 'id' => 999]);
+        if ($valid) {
+            $response->assertOk();
+            $this->assertSame(['name' => $name], $this->validated);
+            $this->assertSame([
+                ['genres', 'name', $name, $method === 'PUT' ? '7' : null, 'id', []],
+            ], $this->queries);
+        } else {
+            $response->assertUnprocessable()
+                ->assertJsonPath('errors.name.0', 'ジャンル名は255文字以内で入力してください。');
+            $this->assertSame([], $this->queries);
+            $this->assertSame([], $this->validated);
+        }
+        $this->assertSame($valid, $this->reached);
+    }
+
     public function test_missing_route_model_cannot_fall_back_to_body_id(): void
     {
         $this->withoutExceptionHandling();

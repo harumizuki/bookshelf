@@ -17,7 +17,7 @@ class UpdateGenreRequest extends StoreGenreRequest
         }
 
         $rules = parent::rules();
-        $rules['name'] = ['bail', 'required', 'string', Rule::unique('genres', 'name')->ignore($genre)];
+        $rules['name'] = ['bail', 'required', 'string', 'max:255', Rule::unique('genres', 'name')->ignore($genre)];
 
         return $rules;
     }

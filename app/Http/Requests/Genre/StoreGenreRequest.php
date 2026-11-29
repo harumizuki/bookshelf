@@ -15,8 +15,8 @@ class StoreGenreRequest extends FormRequest
 
     public function rules(): array
     {
-        // max:255 remains a proposal; complete the storage boundary before enabling writes.
-        return ['name' => ['bail', 'required', 'string', Rule::unique('genres', 'name')]];
+        // Developer-defined limit matching the existing VARCHAR(255) column.
+        return ['name' => ['bail', 'required', 'string', 'max:255', Rule::unique('genres', 'name')]];
     }
 
     public function messages(): array
@@ -24,6 +24,7 @@ class StoreGenreRequest extends FormRequest
         return [
             'name.required' => 'ジャンル名を入力してください。',
             'name.string' => 'ジャンル名は文字列で入力してください。',
+            'name.max' => 'ジャンル名は255文字以内で入力してください。',
             'name.unique' => 'このジャンル名は既に登録されています。',
         ];
     }
