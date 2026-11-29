@@ -5,25 +5,55 @@
             <div class="flex">
                 <!-- Logo -->
                 <div class="shrink-0 flex items-center">
+                    @if (Route::has('books.index'))
                     <a href="{{ route('books.index') }}">
                         <x-application-logo class="block h-9 w-auto fill-current text-gray-800" />
                     </a>
+                    @else
+                        <span aria-disabled="true">
+                            <x-application-logo class="block h-9 w-auto fill-current text-gray-800" />
+                        </span>
+                    @endif
                 </div>
 
                 <!-- Navigation Links -->
                 <div class="hidden space-x-8 sm:-my-px sm:ms-10 sm:flex">
+                    @if (Route::has('books.index'))
                     <x-nav-link :href="route('books.index')" :active="request()->routeIs('books.index')">
                         {{ __('書籍一覧') }}
                     </x-nav-link>
+                    @else
+                        <span aria-disabled="true" class="inline-flex items-center px-1 pt-1 border-b-2 border-transparent text-sm font-medium leading-5 text-gray-500">
+                        {{ __('書籍一覧') }}
+                        </span>
+                    @endif
+                    @if (Route::has('ranking.index'))
                     <x-nav-link :href="route('ranking.index')" :active="request()->routeIs('ranking.index')">
                         {{ __('ランキング') }}
                     </x-nav-link>
+                    @else
+                        <span aria-disabled="true" class="inline-flex items-center px-1 pt-1 border-b-2 border-transparent text-sm font-medium leading-5 text-gray-500">
+                        {{ __('ランキング') }}
+                        </span>
+                    @endif
+                    @if (Route::has('books.create'))
                     <x-nav-link :href="route('books.create')" :active="request()->routeIs('books.create')">
                         {{ __('書籍登録') }}
                     </x-nav-link>
+                    @else
+                        <span aria-disabled="true" class="inline-flex items-center px-1 pt-1 border-b-2 border-transparent text-sm font-medium leading-5 text-gray-500">
+                        {{ __('書籍登録') }}
+                        </span>
+                    @endif
+                    @if (Route::has('favorites.index'))
                     <x-nav-link :href="route('favorites.index')" :active="request()->routeIs('favorites.index')">
                         {{ __('お気に入り') }}
                     </x-nav-link>
+                    @else
+                        <span aria-disabled="true" class="inline-flex items-center px-1 pt-1 border-b-2 border-transparent text-sm font-medium leading-5 text-gray-500">
+                        {{ __('お気に入り') }}
+                        </span>
+                    @endif
                     <x-nav-link :href="route('genres.index')" :active="request()->routeIs('genres.*')">
                         {{ __('ジャンル管理') }}
                     </x-nav-link>
@@ -79,18 +109,42 @@
     <!-- Responsive Navigation Menu -->
     <div :class="{'block': open, 'hidden': ! open}" class="hidden sm:hidden">
         <div class="pt-2 pb-3 space-y-1">
+            @if (Route::has('books.index'))
             <x-responsive-nav-link :href="route('books.index')" :active="request()->routeIs('books.index')">
                 {{ __('書籍一覧') }}
             </x-responsive-nav-link>
+            @else
+                <span aria-disabled="true" class="block w-full ps-3 pe-4 py-2 border-l-4 border-transparent text-start text-base font-medium text-gray-600">
+                {{ __('書籍一覧') }}
+                </span>
+            @endif
+            @if (Route::has('ranking.index'))
             <x-responsive-nav-link :href="route('ranking.index')" :active="request()->routeIs('ranking.index')">
                 {{ __('ランキング') }}
             </x-responsive-nav-link>
+            @else
+                <span aria-disabled="true" class="block w-full ps-3 pe-4 py-2 border-l-4 border-transparent text-start text-base font-medium text-gray-600">
+                {{ __('ランキング') }}
+                </span>
+            @endif
+            @if (Route::has('books.create'))
             <x-responsive-nav-link :href="route('books.create')" :active="request()->routeIs('books.create')">
                 {{ __('書籍登録') }}
             </x-responsive-nav-link>
+            @else
+                <span aria-disabled="true" class="block w-full ps-3 pe-4 py-2 border-l-4 border-transparent text-start text-base font-medium text-gray-600">
+                {{ __('書籍登録') }}
+                </span>
+            @endif
+            @if (Route::has('favorites.index'))
             <x-responsive-nav-link :href="route('favorites.index')" :active="request()->routeIs('favorites.index')">
                 {{ __('お気に入り') }}
             </x-responsive-nav-link>
+            @else
+                <span aria-disabled="true" class="block w-full ps-3 pe-4 py-2 border-l-4 border-transparent text-start text-base font-medium text-gray-600">
+                {{ __('お気に入り') }}
+                </span>
+            @endif
             <x-responsive-nav-link :href="route('genres.index')" :active="request()->routeIs('genres.*')">
                 {{ __('ジャンル管理') }}
             </x-responsive-nav-link>
