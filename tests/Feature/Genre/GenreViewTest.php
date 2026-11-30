@@ -47,7 +47,7 @@ class GenreViewTest extends TestCase
     #[DataProvider('screens')]
     public function test_genre_views_render_without_missing_route_links(string $screen): void
     {
-        foreach (['books.index', 'books.create', 'books.show', 'ranking.index', 'favorites.index'] as $name) {
+        foreach (['books.create', 'books.show', 'ranking.index', 'favorites.index'] as $name) {
             $this->assertFalse(app('router')->has($name));
         }
         $genre = new Genre;
@@ -73,11 +73,12 @@ class GenreViewTest extends TestCase
         $dom = new \DOMDocument;
         @$dom->loadHTML('<?xml encoding="UTF-8">'.$html);
         $xpath = new \DOMXPath($dom);
-        foreach (['書籍一覧', '書籍登録', 'ランキング', 'お気に入り'] as $label) {
+        foreach (['書籍登録', 'ランキング', 'お気に入り'] as $label) {
             $this->assertSame(0, $xpath->query('//nav//a[normalize-space(.)="'.$label.'"]')->length);
             $this->assertSame(2, $xpath->query('//nav//span[@aria-disabled="true"][normalize-space(.)="'.$label.'"]')->length);
         }
-        $this->assertSame(0, $xpath->query('//nav//a[.//svg[contains(@class,"h-9")]]')->length);
+        $this->assertSame(1, $xpath->query('//nav//a[.//svg[contains(@class,"h-9")]]')->length);
+        $this->assertSame(3, $xpath->query('//nav//a[@href="'.route('books.index').'"]')->length);
         $this->assertSame(2, $xpath->query('//nav//a[@href="'.route('genres.index').'"]')->length);
         $this->assertSame(2, $xpath->query('//nav//form[@action="'.route('logout').'"]')->length);
         $this->assertSame(0, $xpath->query('//a[@href="#"]')->length);
@@ -93,7 +94,8 @@ class GenreViewTest extends TestCase
         }
         if ($screen === 'show-filled') {
             $rendered->assertSee('表示用の本')->assertSee('著者')->assertSee('画像なし');
-            $this->assertSame(0, $xpath->query('//main//a')->length);
+            $this->assertSame(1, $xpath->query('//main//a')->length);
+            $this->assertSame(1, $xpath->query('//main//a[@href="'.route('books.index').'"]')->length);
         }
     }
 
