@@ -7,6 +7,16 @@ use Illuminate\View\View;
 
 class BookController extends Controller
 {
+    public function show(Book $book): View
+    {
+        $this->authorize('view', $book);
+
+        $book->load(['genres', 'reviews.user', 'reviews.likedByUsers']);
+        auth()->user()?->loadMissing(['favoriteBooks', 'likedReviews']);
+
+        return view('books.show', compact('book'));
+    }
+
     public function index(): View
     {
         $this->authorize('viewAny', Book::class);

@@ -123,7 +123,10 @@ class BookIndexTest extends TestCase
             $response->assertSee('page='.($page === 1 ? 2 : 1), false);
         }
         $this->assertFalse(Route::has('books.create'));
-        $this->assertFalse(Route::has('books.show'));
+        $this->assertTrue(Route::has('books.show'));
+        foreach ($books as $book) {
+            $response->assertSee('href="'.route('books.show', $book).'"', false);
+        }
         $response->assertSee('aria-disabled="true"', false)->assertDontSee('href="#"', false);
     }
 

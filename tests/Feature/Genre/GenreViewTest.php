@@ -47,7 +47,7 @@ class GenreViewTest extends TestCase
     #[DataProvider('screens')]
     public function test_genre_views_render_without_missing_route_links(string $screen): void
     {
-        foreach (['books.create', 'books.show', 'ranking.index', 'favorites.index'] as $name) {
+        foreach (['books.create', 'ranking.index', 'favorites.index'] as $name) {
             $this->assertFalse(app('router')->has($name));
         }
         $genre = new Genre;
@@ -94,7 +94,8 @@ class GenreViewTest extends TestCase
         }
         if ($screen === 'show-filled') {
             $rendered->assertSee('表示用の本')->assertSee('著者')->assertSee('画像なし');
-            $this->assertSame(1, $xpath->query('//main//a')->length);
+            $this->assertSame(2, $xpath->query('//main//a')->length);
+            $rendered->assertSee('href="'.route('books.show', $book).'"', false);
             $this->assertSame(1, $xpath->query('//main//a[@href="'.route('books.index').'"]')->length);
         }
     }
