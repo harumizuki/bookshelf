@@ -122,7 +122,8 @@ class BookIndexTest extends TestCase
         if ($total > 10) {
             $response->assertSee('page='.($page === 1 ? 2 : 1), false);
         }
-        $this->assertFalse(Route::has('books.create'));
+        $this->assertTrue(Route::has('books.create'));
+        $response->assertSee('href="'.route('books.create').'"', false);
         $this->assertTrue(Route::has('books.show'));
         foreach ($books as $book) {
             $response->assertSee('href="'.route('books.show', $book).'"', false);

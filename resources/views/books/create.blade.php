@@ -9,7 +9,12 @@
         <div class="max-w-2xl mx-auto sm:px-6 lg:px-8">
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                 <div class="p-6 text-gray-900">
+                    @if (Route::has('books.store'))
                     <form action="{{ route('books.store') }}" method="POST" novalidate>
+                    @else
+                    <div>
+                        <fieldset disabled>
+                    @endif
                         @include('books._form')
 
                         <div class="flex items-center justify-end mt-6 pt-6 border-t border-gray-200">
@@ -20,7 +25,12 @@
                                 登録
                             </button>
                         </div>
+                    @if (Route::has('books.store'))
                     </form>
+                    @else
+                        </fieldset>
+                    </div>
+                    @endif
                 </div>
             </div>
         </div>

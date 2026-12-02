@@ -47,7 +47,7 @@ class GenreViewTest extends TestCase
     #[DataProvider('screens')]
     public function test_genre_views_render_without_missing_route_links(string $screen): void
     {
-        foreach (['books.create', 'ranking.index', 'favorites.index'] as $name) {
+        foreach (['ranking.index', 'favorites.index'] as $name) {
             $this->assertFalse(app('router')->has($name));
         }
         $genre = new Genre;
@@ -73,10 +73,11 @@ class GenreViewTest extends TestCase
         $dom = new \DOMDocument;
         @$dom->loadHTML('<?xml encoding="UTF-8">'.$html);
         $xpath = new \DOMXPath($dom);
-        foreach (['書籍登録', 'ランキング', 'お気に入り'] as $label) {
+        foreach (['ランキング', 'お気に入り'] as $label) {
             $this->assertSame(0, $xpath->query('//nav//a[normalize-space(.)="'.$label.'"]')->length);
             $this->assertSame(2, $xpath->query('//nav//span[@aria-disabled="true"][normalize-space(.)="'.$label.'"]')->length);
         }
+        $this->assertSame(2, $xpath->query('//nav//a[@href="'.route('books.create').'"]')->length);
         $this->assertSame(1, $xpath->query('//nav//a[.//svg[contains(@class,"h-9")]]')->length);
         $this->assertSame(3, $xpath->query('//nav//a[@href="'.route('books.index').'"]')->length);
         $this->assertSame(2, $xpath->query('//nav//a[@href="'.route('genres.index').'"]')->length);

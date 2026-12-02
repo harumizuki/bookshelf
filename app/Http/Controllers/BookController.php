@@ -3,10 +3,20 @@
 namespace App\Http\Controllers;
 
 use App\Models\Book;
+use App\Models\Genre;
 use Illuminate\View\View;
 
 class BookController extends Controller
 {
+    public function create(): View
+    {
+        $this->authorize('create', Book::class);
+
+        $genres = Genre::orderBy('id')->get();
+
+        return view('books.create', compact('genres'));
+    }
+
     public function show(Book $book): View
     {
         $this->authorize('view', $book);
