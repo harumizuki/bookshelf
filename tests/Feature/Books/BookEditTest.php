@@ -70,7 +70,7 @@ class BookEditTest extends TestCase
     }
 
     #[DataProvider('genreCounts')]
-    public function test_owner_sees_existing_values_and_a_disabled_form(bool $hasGenres): void
+    public function test_owner_sees_existing_values_and_an_enabled_form(bool $hasGenres): void
     {
         $this->login();
         $queries = [];
@@ -100,14 +100,17 @@ class BookEditTest extends TestCase
         $dom = new \DOMDocument;
         @$dom->loadHTML('<?xml encoding="UTF-8">'.$response->getContent());
         $xpath = new \DOMXPath($dom);
-        $this->assertSame(0, $xpath->query('//main//form')->length);
-        $this->assertSame(1, $xpath->query('//main//fieldset[@disabled]//button[@type="submit"]')->length);
+        $this->assertSame(1, $xpath->query('//main//form[@method="POST"][@action="'.route('books.update', 3).'"]')->length);
+        $this->assertSame(0, $xpath->query('//main//fieldset[@disabled]')->length);
+        $this->assertSame('PUT', $xpath->query('//main//input[@name="_method"]')->item(0)->getAttribute('value'));
+        $this->assertSame(session()->token(), $xpath->query('//main//input[@name="_token"]')->item(0)->getAttribute('value'));
+        $this->assertSame(1, $xpath->query('//main//form//button[@type="submit"]')->length);
         foreach (['title', 'author', 'isbn', 'published_date', 'image_url'] as $field) {
-            $input = $xpath->query('//main//fieldset[@disabled]//input[@name="'.$field.'"]')->item(0);
+            $input = $xpath->query('//main//form//input[@name="'.$field.'"]')->item(0);
             $this->assertNotNull($input);
             $this->assertSame($this->bookRow()->{$field}, $input->getAttribute('value'));
         }
-        $this->assertSame('既存の説明', $xpath->query('//main//fieldset[@disabled]//textarea[@name="description"]')->item(0)->textContent);
+        $this->assertSame('既存の説明', $xpath->query('//main//form//textarea[@name="description"]')->item(0)->textContent);
         $this->assertSame($hasGenres ? 2 : 0, $xpath->query('//main//input[@name="genres[]"]')->length);
         $this->assertSame($hasGenres ? 1 : 0, $xpath->query('//main//input[@name="genres[]"][@checked]')->length);
         if ($hasGenres) {
@@ -117,7 +120,7 @@ class BookEditTest extends TestCase
         }
         $response->assertSee('href="'.route('books.show', 3).'"', false)
             ->assertSee('編集対象&lt;script&gt;', false)->assertDontSee('編集対象<script>', false);
-        $this->assertFalse(Route::has('books.update'));
+        $this->assertTrue(Route::has('books.update'));
     }
 
     public function test_guest_is_rejected_before_binding(): void
@@ -207,7 +210,12 @@ class BookEditTest extends TestCase
         $this->assertSame(['GET', 'HEAD'], $route->methods());
         $this->assertSame(['web', 'auth:web'], $route->gatherMiddleware());
         $this->assertSame(BookController::class.'@edit', $route->getActionName());
-        $this->assertFalse(Route::has('books.update'));
+        $update = Route::getRoutes()->match(Request::create('/books/3', 'PUT'));
+        $this->assertSame('books.update', $update->getName());
+        $this->assertSame(['PUT'], $update->methods());
+        $this->assertSame(['web', 'auth:web'], $update->gatherMiddleware());
+        $this->assertSame(BookController::class.'@update', $update->getActionName());
+        $this->assertTrue(Route::has('books.update'));
         $book = new Book;
         $book->setRawAttributes((array) $this->bookRow());
         $this->assertInstanceOf(BookPolicy::class, Gate::getPolicyFor($book));

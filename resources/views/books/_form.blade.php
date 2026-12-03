@@ -1,6 +1,7 @@
 @php
     $bookGenreIds = isset($book) ? $book->genres->pluck('id')->toArray() : [];
-    $selectedGenreIds = old('genres', $bookGenreIds);
+    $hasOldInput = session()->hasOldInput();
+    $selectedGenreIds = old('genres', $hasOldInput ? [] : $bookGenreIds);
     $selectedGenreIds = is_array($selectedGenreIds) ? $selectedGenreIds : [];
     $selectedGenreIds = array_map(
         static fn ($id) => (string) $id,
@@ -10,7 +11,7 @@
     // Display guards only: validation rules belong to the future FormRequest.
     $formValues = [];
     foreach (['title', 'author', 'isbn', 'published_date', 'description', 'image_url'] as $field) {
-        $value = old($field, $book->{$field} ?? '');
+        $value = old($field, $hasOldInput ? '' : ($book->{$field} ?? ''));
         $formValues[$field] = is_scalar($value) || $value instanceof \Stringable ? $value : '';
     }
 @endphp

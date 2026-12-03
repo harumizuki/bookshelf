@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\Book\StoreBookRequest;
+use App\Http\Requests\Book\UpdateBookRequest;
 use App\Models\Book;
 use App\Models\Genre;
 use Illuminate\Http\RedirectResponse;
@@ -46,6 +47,24 @@ class BookController extends Controller
         $genres = Genre::orderBy('id')->get();
 
         return view('books.edit', compact('book', 'genres'));
+    }
+
+    public function update(UpdateBookRequest $request, Book $book): RedirectResponse
+    {
+        $this->authorize('update', $book);
+
+        $data = $request->safe()->only(['title', 'author', 'isbn', 'published_date', 'description', 'image_url']);
+        $genreIds = $request->validated('genres');
+
+        $book->getConnection()->transaction(function () use ($book, $data, $genreIds): void {
+            $book->fill($data);
+            if ($book->save() === false) {
+                throw new \RuntimeException('Failed to update book.');
+            }
+            $book->genres()->sync($genreIds);
+        });
+
+        return redirect()->route('books.show', $book)->with('success', '書籍を更新しました。');
     }
 
     public function show(Book $book): View

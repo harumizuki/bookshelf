@@ -47,3 +47,4 @@ Route::post('/books', [BookController::class, 'store'])->middleware('auth:web')-
 Route::get('/books/create', [BookController::class, 'create'])->middleware('auth:web')->name('books.create');
 Route::get('/books/{book}', [BookController::class, 'show'])->name('books.show');
 Route::get('/books/{book}/edit', [BookController::class, 'edit'])->middleware('auth:web')->name('books.edit');
+Route::put('/books/{book}', [BookController::class, 'update'])->middleware('auth:web')->name('books.update');

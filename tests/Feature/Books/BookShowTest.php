@@ -129,7 +129,7 @@ class BookShowTest extends TestCase
             $response->assertDontSee('href="'.route('books.edit', $book).'"', false);
         }
         $this->assertTrue(Route::has('books.edit'));
-        foreach (['books.update', 'books.destroy', 'reviews.store', 'reviews.like', 'reviews.edit', 'reviews.destroy', 'favorites.toggle'] as $name) {
+        foreach (['books.destroy', 'reviews.store', 'reviews.like', 'reviews.edit', 'reviews.destroy', 'favorites.toggle'] as $name) {
             $this->assertFalse(Route::has($name));
         }
     }
