@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Book\StoreBookRequest;
 use App\Models\Book;
 use App\Models\Genre;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
 class BookController extends Controller
@@ -15,6 +17,25 @@ class BookController extends Controller
         $genres = Genre::orderBy('id')->get();
 
         return view('books.create', compact('genres'));
+    }
+
+    public function store(StoreBookRequest $request, Book $book): RedirectResponse
+    {
+        $this->authorize('create', Book::class);
+
+        $data = $request->safe()->only(['title', 'author', 'isbn', 'published_date', 'description', 'image_url']);
+        $genreIds = $request->validated('genres');
+
+        $book->getConnection()->transaction(function () use ($book, $request, $data, $genreIds): void {
+            $book->fill($data);
+            $book->user_id = $request->user('web')->getAuthIdentifier();
+            if ($book->save() === false) {
+                throw new \RuntimeException('Failed to create book.');
+            }
+            $book->genres()->attach($genreIds);
+        });
+
+        return redirect()->route('books.show', $book)->with('success', '書籍を登録しました。');
     }
 
     public function show(Book $book): View

@@ -77,7 +77,7 @@ class BookCreateTest extends TestCase
     }
 
     #[DataProvider('visitors')]
-    public function test_authenticated_users_can_view_all_genres_without_a_submission_form(int $id, bool $hasGenres): void
+    public function test_authenticated_users_can_view_all_genres_with_an_enabled_submission_form(int $id, bool $hasGenres): void
     {
         $this->login($id);
         $rows = $hasGenres ? [['id' => 3, 'name' => '小説'], ['id' => 9, 'name' => '技術書']] : [];
@@ -85,11 +85,11 @@ class BookCreateTest extends TestCase
         $response = $this->get('/books/create')->assertOk()->assertViewIs('books.create')->assertSee('書籍の登録');
         $this->assertSame(array_column($rows, 'id'), $response->viewData('genres')->modelKeys());
         $xpath = $this->xpath($response->getContent());
-        $this->assertSame(0, $xpath->query('//main//form')->length);
-        $this->assertSame(1, $xpath->query('//main//fieldset[@disabled]')->length);
-        $this->assertSame(1, $xpath->query('//main//fieldset[@disabled]//button[@type="submit"]')->length);
+        $this->assertSame(1, $xpath->query('//main//form[@method="POST"][@action="'.route('books.store').'"]')->length);
+        $this->assertSame(0, $xpath->query('//main//fieldset[@disabled]')->length);
+        $this->assertSame(1, $xpath->query('//main//form//button[@type="submit"][not(@disabled)]')->length);
         foreach (['title', 'author', 'isbn', 'published_date', 'description', 'image_url'] as $name) {
-            $this->assertSame(1, $xpath->query('//main//fieldset[@disabled]//*[@name="'.$name.'"]')->length);
+            $this->assertSame(1, $xpath->query('//main//form//*[@name="'.$name.'"]')->length);
         }
         $this->assertSame(count($rows), $xpath->query('//main//input[@type="checkbox"][@name="genres[]"]')->length);
         foreach ($rows as $row) {
@@ -100,7 +100,7 @@ class BookCreateTest extends TestCase
             $response->assertSee('ジャンルが登録されていません。先にジャンルを登録してください。');
         }
         $response->assertSee('href="'.route('books.index').'"', false)->assertDontSee('href="#"', false);
-        $this->assertFalse(Route::has('books.store'));
+        $this->assertTrue(Route::has('books.store'));
     }
 
     public function test_guests_are_redirected_and_json_requests_are_unauthorized_before_queries(): void
@@ -120,7 +120,7 @@ class BookCreateTest extends TestCase
         $this->get('/books/create')->assertForbidden();
     }
 
-    public function test_route_resolution_policy_and_absence_of_post_endpoint(): void
+    public function test_route_resolution_policy_and_post_endpoint(): void
     {
         $this->database->shouldNotReceive('connection');
         $route = Route::getRoutes()->match(Request::create('/books/create', 'GET'));
@@ -131,8 +131,11 @@ class BookCreateTest extends TestCase
         $this->assertSame('books.show', Route::getRoutes()->match(Request::create('/books/3', 'GET'))->getName());
         $this->assertFalse(Gate::forUser(null)->allows('create', Book::class));
         $this->assertTrue(Gate::forUser(new User)->allows('create', Book::class));
-        $this->assertFalse(Route::has('books.store'));
-        $this->post('/books')->assertStatus(405);
+        $this->assertTrue(Route::has('books.store'));
+        $post = Route::getRoutes()->match(Request::create('/books', 'POST'));
+        $this->assertSame('books.store', $post->getName());
+        $this->assertSame(['web', 'auth:web'], $post->gatherMiddleware());
+        $this->assertSame(BookController::class.'@store', $post->getActionName());
     }
 
     public static function malformedGenres(): array

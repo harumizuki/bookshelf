@@ -43,5 +43,6 @@ Route::middleware('auth:web')->group(function () {
 });
 
 Route::get('/books', [BookController::class, 'index'])->name('books.index');
+Route::post('/books', [BookController::class, 'store'])->middleware('auth:web')->name('books.store');
 Route::get('/books/create', [BookController::class, 'create'])->middleware('auth:web')->name('books.create');
 Route::get('/books/{book}', [BookController::class, 'show'])->name('books.show');
