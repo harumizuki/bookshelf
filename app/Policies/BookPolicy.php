@@ -12,6 +12,15 @@ class BookPolicy
         return true;
     }
 
+    public function update(User $user, Book $book): bool
+    {
+        $userId = $user->getAuthIdentifier();
+        $ownerId = $book->user_id;
+
+        return $userId !== null && $ownerId !== null
+            && (string) $userId === (string) $ownerId;
+    }
+
     public function view(?User $user, Book $book): bool
     {
         return true;

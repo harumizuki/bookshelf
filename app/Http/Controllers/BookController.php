@@ -38,6 +38,16 @@ class BookController extends Controller
         return redirect()->route('books.show', $book)->with('success', '書籍を登録しました。');
     }
 
+    public function edit(Book $book): View
+    {
+        $this->authorize('update', $book);
+
+        $book->load('genres');
+        $genres = Genre::orderBy('id')->get();
+
+        return view('books.edit', compact('book', 'genres'));
+    }
+
     public function show(Book $book): View
     {
         $this->authorize('view', $book);

@@ -52,15 +52,15 @@ class BookShowTest extends TestCase
 
     public static function visitors(): array
     {
-        return [[false, 0], [true, 0], [false, 2], [true, 2]];
+        return [[false, 0, 1], [true, 0, 1], [false, 2, 1], [true, 2, 1], [true, 0, 2]];
     }
 
     #[DataProvider('visitors')]
-    public function test_detail_binding_eager_loading_and_rendering(bool $authenticated, int $reviewCount): void
+    public function test_detail_binding_eager_loading_and_rendering(bool $authenticated, int $reviewCount, int $visitorId): void
     {
         if ($authenticated) {
             $user = new User;
-            $user->setRawAttributes(['id' => 1, 'name' => '閲覧者', 'email' => 'reader@example.com']);
+            $user->setRawAttributes(['id' => $visitorId, 'name' => '閲覧者', 'email' => 'reader@example.com']);
             $this->actingAs($user, 'web');
         }
         $queries = [];
@@ -123,7 +123,13 @@ class BookShowTest extends TestCase
         @$dom->loadHTML('<?xml encoding="UTF-8">'.$response->getContent());
         $xpath = new \DOMXPath($dom);
         $this->assertSame(0, $xpath->query('//main//form')->length);
-        foreach (['books.edit', 'books.destroy', 'reviews.store', 'reviews.like', 'reviews.edit', 'reviews.destroy', 'favorites.toggle'] as $name) {
+        if ($authenticated && $visitorId === 1) {
+            $response->assertSee('href="'.route('books.edit', $book).'"', false);
+        } else {
+            $response->assertDontSee('href="'.route('books.edit', $book).'"', false);
+        }
+        $this->assertTrue(Route::has('books.edit'));
+        foreach (['books.update', 'books.destroy', 'reviews.store', 'reviews.like', 'reviews.edit', 'reviews.destroy', 'favorites.toggle'] as $name) {
             $this->assertFalse(Route::has($name));
         }
     }
