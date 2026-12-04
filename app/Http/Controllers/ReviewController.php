@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\Review\StoreReviewRequest;
+use App\Http\Requests\Review\UpdateReviewRequest;
 use App\Models\Book;
 use App\Models\Review;
 use Illuminate\Http\RedirectResponse;
@@ -17,6 +18,18 @@ class ReviewController extends Controller
         $review->load('book');
 
         return view('reviews.edit', compact('review'));
+    }
+
+    public function update(UpdateReviewRequest $request, Review $review): RedirectResponse
+    {
+        $this->authorize('update', $review);
+
+        $review->fill($request->safe()->only(['rating', 'comment']));
+        if ($review->save() === false) {
+            throw new \RuntimeException('Failed to update review.');
+        }
+
+        return redirect()->route('books.show', $review->book_id)->with('success', 'レビューを更新しました。');
     }
 
     public function store(StoreReviewRequest $request, Book $book, Review $review): RedirectResponse

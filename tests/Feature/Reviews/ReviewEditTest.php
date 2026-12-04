@@ -87,7 +87,7 @@ class ReviewEditTest extends TestCase
         return new \DOMXPath($dom);
     }
 
-    public function test_owner_sees_values_and_disabled_update_with_cancel_link(): void
+    public function test_owner_sees_values_and_enabled_update_with_cancel_link(): void
     {
         $this->login();
         $this->allowDisplay();
@@ -95,16 +95,18 @@ class ReviewEditTest extends TestCase
             ->assertSee('対象書籍')->assertSee('<script>感想</script>')->assertDontSee('<script>感想</script>', false);
         $this->assertTrue($response->viewData('review')->relationLoaded('book'));
         $xpath = $this->xpath($response->getContent());
-        $this->assertSame(0, $xpath->query('//main//form')->length);
+        $this->assertSame(1, $xpath->query('//main//form[@method="POST"][@action="'.route('reviews.update', 42).'"]')->length);
+        $this->assertSame('PUT', $xpath->query('//main//input[@name="_method"]')->item(0)->getAttribute('value'));
+        $this->assertSame(session()->token(), $xpath->query('//main//input[@name="_token"]')->item(0)->getAttribute('value'));
         $this->assertSame(0, $xpath->query('//main//fieldset[@disabled]')->length);
         $this->assertSame(5, $xpath->query('//main//input[@name="rating"]')->length);
         $this->assertSame(1, $xpath->query('//main//input[@name="rating"][@checked]')->length);
         $this->assertSame('4', $xpath->query('//main//input[@name="rating"][@checked]')->item(0)->getAttribute('value'));
         $this->assertSame('<script>感想</script>', $xpath->query('//main//textarea[@name="comment"]')->item(0)->textContent);
         $this->assertSame(1, $xpath->query('//main//label[@for="comment"]//span')->length);
-        $this->assertSame(1, $xpath->query('//main//button[@type="submit"][@disabled]')->length);
+        $this->assertSame(0, $xpath->query('//main//button[@type="submit"][@disabled]')->length);
         $response->assertSee('href="'.route('books.show', 3).'"', false)->assertDontSee('href="#"', false);
-        $this->assertFalse(Route::has('reviews.update'));
+        $this->assertTrue(Route::has('reviews.update'));
     }
 
     public static function starRatings(): array
@@ -113,7 +115,7 @@ class ReviewEditTest extends TestCase
     }
 
     #[DataProvider('starRatings')]
-    public function test_stars_are_cumulative_and_selection_binding_preserves_send_protection(int $rating): void
+    public function test_stars_are_cumulative_and_selection_binding_preserves_enabled_form(int $rating): void
     {
         $this->login();
         $this->selectUsing(function ($sql) use ($rating) {
@@ -143,9 +145,11 @@ class ReviewEditTest extends TestCase
         }
         $response->assertSee('x-data="{ rating: '.$rating.' }"', false);
         $button = $xpath->query('//main//button[@type="submit"]')->item(0);
-        $this->assertTrue($button->hasAttribute('disabled'));
-        $this->assertStringContainsString('bg-gray-400 cursor-not-allowed', $button->getAttribute('class'));
-        $this->assertSame(0, $xpath->query('//main//form')->length);
+        $this->assertFalse($button->hasAttribute('disabled'));
+        $this->assertStringContainsString('bg-blue-500 hover:bg-blue-700', $button->getAttribute('class'));
+        $this->assertSame(1, $xpath->query('//main//form[@method="POST"][@action="'.route('reviews.update', 42).'"]')->length);
+        $this->assertSame('PUT', $xpath->query('//main//input[@name="_method"]')->item(0)->getAttribute('value'));
+        $this->assertSame(session()->token(), $xpath->query('//main//input[@name="_token"]')->item(0)->getAttribute('value'));
     }
 
     public function test_guest_is_rejected_before_queries(): void
@@ -288,7 +292,7 @@ class ReviewEditTest extends TestCase
         $this->assertSame(['web', 'auth:web'], $route->gatherMiddleware());
         $this->assertSame(ReviewController::class.'@edit', $route->getActionName());
         $this->assertInstanceOf(ReviewPolicy::class, Gate::getPolicyFor(Review::class));
-        $this->assertFalse(Route::has('reviews.update'));
+        $this->assertTrue(Route::has('reviews.update'));
         $this->assertFalse(Route::has('reviews.destroy'));
     }
 }

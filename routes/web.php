@@ -54,3 +54,4 @@ Route::delete('/books/{book}', [BookController::class, 'destroy'])->middleware('
 Route::post('/books/{book}/reviews', [ReviewController::class, 'store'])->middleware('auth:web')->name('reviews.store');
 
 Route::get('/reviews/{review}/edit', [ReviewController::class, 'edit'])->middleware('auth:web')->name('reviews.edit');
+Route::put('/reviews/{review}', [ReviewController::class, 'update'])->middleware('auth:web')->name('reviews.update');
