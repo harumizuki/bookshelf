@@ -52,7 +52,7 @@ class BookShowTest extends TestCase
 
     public static function visitors(): array
     {
-        return [[false, 0, 1], [true, 0, 1], [false, 2, 1], [true, 2, 1], [true, 0, 2]];
+        return [[false, 0, 1], [true, 0, 1], [false, 2, 1], [true, 2, 1], [true, 0, 2], [true, 2, 2]];
     }
 
     #[DataProvider('visitors')]
@@ -138,10 +138,18 @@ class BookShowTest extends TestCase
         $this->assertTrue(Route::has('books.edit'));
         $this->assertTrue(Route::has('books.destroy'));
         $this->assertTrue(Route::has('reviews.store'));
+        $this->assertTrue(Route::has('reviews.edit'));
+        foreach ($book->reviews as $review) {
+            if ($authenticated && $visitorId === 1) {
+                $response->assertSee('href="'.route('reviews.edit', $review).'"', false);
+            } else {
+                $response->assertDontSee('href="'.route('reviews.edit', $review).'"', false);
+            }
+        }
         if ($authenticated) {
             $response->assertSee('action="'.route('reviews.store', $book).'"', false);
         }
-        foreach (['reviews.like', 'reviews.edit', 'reviews.destroy', 'favorites.toggle'] as $name) {
+        foreach (['reviews.like', 'reviews.destroy', 'favorites.toggle'] as $name) {
             $this->assertFalse(Route::has($name));
         }
     }

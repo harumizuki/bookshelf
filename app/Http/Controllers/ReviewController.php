@@ -6,9 +6,19 @@ use App\Http\Requests\Review\StoreReviewRequest;
 use App\Models\Book;
 use App\Models\Review;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\View\View;
 
 class ReviewController extends Controller
 {
+    public function edit(Review $review): View
+    {
+        $this->authorize('update', $review);
+
+        $review->load('book');
+
+        return view('reviews.edit', compact('review'));
+    }
+
     public function store(StoreReviewRequest $request, Book $book, Review $review): RedirectResponse
     {
         $this->authorize('create', [Review::class, $book]);

@@ -3,10 +3,20 @@
 namespace App\Policies;
 
 use App\Models\Book;
+use App\Models\Review;
 use App\Models\User;
 
 class ReviewPolicy
 {
+    public function update(User $user, Review $review): bool
+    {
+        $userId = $user->getAuthIdentifier();
+        $ownerId = $review->user_id;
+
+        return $userId !== null && $ownerId !== null
+            && (string) $userId === (string) $ownerId;
+    }
+
     public function create(User $user, Book $book): bool
     {
         return true;
