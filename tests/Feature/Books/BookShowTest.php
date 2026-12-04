@@ -122,7 +122,7 @@ class BookShowTest extends TestCase
         $dom = new \DOMDocument;
         @$dom->loadHTML('<?xml encoding="UTF-8">'.$response->getContent());
         $xpath = new \DOMXPath($dom);
-        $this->assertSame($authenticated && $visitorId === 1 ? 1 : 0, $xpath->query('//main//form')->length);
+        $this->assertSame($authenticated ? ($visitorId === 1 ? 2 : 1) : 0, $xpath->query('//main//form')->length);
         if ($authenticated && $visitorId === 1) {
             $response->assertSee('href="'.route('books.edit', $book).'"', false);
             $form = $xpath->query('//main//form')->item(0);
@@ -137,7 +137,11 @@ class BookShowTest extends TestCase
         }
         $this->assertTrue(Route::has('books.edit'));
         $this->assertTrue(Route::has('books.destroy'));
-        foreach (['reviews.store', 'reviews.like', 'reviews.edit', 'reviews.destroy', 'favorites.toggle'] as $name) {
+        $this->assertTrue(Route::has('reviews.store'));
+        if ($authenticated) {
+            $response->assertSee('action="'.route('reviews.store', $book).'"', false);
+        }
+        foreach (['reviews.like', 'reviews.edit', 'reviews.destroy', 'favorites.toggle'] as $name) {
             $this->assertFalse(Route::has($name));
         }
     }

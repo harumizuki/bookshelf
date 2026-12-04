@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\BookController;
 use App\Http\Controllers\GenreController;
+use App\Http\Controllers\ReviewController;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
 
@@ -49,3 +50,5 @@ Route::get('/books/{book}', [BookController::class, 'show'])->name('books.show')
 Route::get('/books/{book}/edit', [BookController::class, 'edit'])->middleware('auth:web')->name('books.edit');
 Route::put('/books/{book}', [BookController::class, 'update'])->middleware('auth:web')->name('books.update');
 Route::delete('/books/{book}', [BookController::class, 'destroy'])->middleware('auth:web')->name('books.destroy');
+
+Route::post('/books/{book}/reviews', [ReviewController::class, 'store'])->middleware('auth:web')->name('reviews.store');
