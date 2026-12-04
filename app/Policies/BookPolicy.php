@@ -21,6 +21,11 @@ class BookPolicy
             && (string) $userId === (string) $ownerId;
     }
 
+    public function delete(User $user, Book $book): bool
+    {
+        return $this->update($user, $book);
+    }
+
     public function view(?User $user, Book $book): bool
     {
         return true;

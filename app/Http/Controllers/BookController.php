@@ -67,6 +67,17 @@ class BookController extends Controller
         return redirect()->route('books.show', $book)->with('success', '書籍を更新しました。');
     }
 
+    public function destroy(Book $book): RedirectResponse
+    {
+        $this->authorize('delete', $book);
+
+        if ($book->delete() === false) {
+            throw new \RuntimeException('Failed to delete book.');
+        }
+
+        return redirect()->route('books.index')->with('success', '書籍を削除しました。');
+    }
+
     public function show(Book $book): View
     {
         $this->authorize('view', $book);

@@ -122,14 +122,22 @@ class BookShowTest extends TestCase
         $dom = new \DOMDocument;
         @$dom->loadHTML('<?xml encoding="UTF-8">'.$response->getContent());
         $xpath = new \DOMXPath($dom);
-        $this->assertSame(0, $xpath->query('//main//form')->length);
+        $this->assertSame($authenticated && $visitorId === 1 ? 1 : 0, $xpath->query('//main//form')->length);
         if ($authenticated && $visitorId === 1) {
             $response->assertSee('href="'.route('books.edit', $book).'"', false);
+            $form = $xpath->query('//main//form')->item(0);
+            $this->assertSame(route('books.destroy', $book), $form->getAttribute('action'));
+            $this->assertSame('POST', $form->getAttribute('method'));
+            $this->assertSame("return confirm('本当に削除しますか？')", $form->getAttribute('onsubmit'));
+            $this->assertSame('DELETE', $xpath->query('.//input[@name="_method"]', $form)->item(0)->getAttribute('value'));
+            $this->assertSame(session()->token(), $xpath->query('.//input[@name="_token"]', $form)->item(0)->getAttribute('value'));
+            $this->assertSame(1, $xpath->query('.//button[@type="submit"]', $form)->length);
         } else {
             $response->assertDontSee('href="'.route('books.edit', $book).'"', false);
         }
         $this->assertTrue(Route::has('books.edit'));
-        foreach (['books.destroy', 'reviews.store', 'reviews.like', 'reviews.edit', 'reviews.destroy', 'favorites.toggle'] as $name) {
+        $this->assertTrue(Route::has('books.destroy'));
+        foreach (['reviews.store', 'reviews.like', 'reviews.edit', 'reviews.destroy', 'favorites.toggle'] as $name) {
             $this->assertFalse(Route::has($name));
         }
     }
