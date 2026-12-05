@@ -173,6 +173,6 @@ class FavoriteToggleTest extends TestCase
         $this->assertSame(['POST'], $route->methods());
         $this->assertSame(['web', 'auth:web'], $route->gatherMiddleware());
         $this->assertSame(FavoriteController::class.'@toggle', $route->getActionName());
-        $this->assertFalse(Route::has('favorites.index'));
+        $this->assertTrue(Route::has('favorites.index'));
     }
 }

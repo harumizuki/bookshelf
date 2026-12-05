@@ -7,6 +7,11 @@ use App\Models\User;
 
 class BookPolicy
 {
+    public function viewFavorites(User $user): bool
+    {
+        return true;
+    }
+
     public function favorite(User $user, Book $book): bool
     {
         return true;

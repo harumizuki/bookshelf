@@ -59,3 +59,4 @@ Route::put('/reviews/{review}', [ReviewController::class, 'update'])->middleware
 Route::delete('/reviews/{review}', [ReviewController::class, 'destroy'])->middleware('auth:web')->name('reviews.destroy');
 
 Route::post('/books/{book}/favorites', [FavoriteController::class, 'toggle'])->middleware('auth:web')->name('favorites.toggle');
+Route::get('/favorites', [FavoriteController::class, 'index'])->middleware('auth:web')->name('favorites.index');
