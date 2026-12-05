@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\BookController;
+use App\Http\Controllers\FavoriteController;
 use App\Http\Controllers\GenreController;
 use App\Http\Controllers\ReviewController;
 use Illuminate\Support\Facades\Route;
@@ -56,3 +57,5 @@ Route::post('/books/{book}/reviews', [ReviewController::class, 'store'])->middle
 Route::get('/reviews/{review}/edit', [ReviewController::class, 'edit'])->middleware('auth:web')->name('reviews.edit');
 Route::put('/reviews/{review}', [ReviewController::class, 'update'])->middleware('auth:web')->name('reviews.update');
 Route::delete('/reviews/{review}', [ReviewController::class, 'destroy'])->middleware('auth:web')->name('reviews.destroy');
+
+Route::post('/books/{book}/favorites', [FavoriteController::class, 'toggle'])->middleware('auth:web')->name('favorites.toggle');

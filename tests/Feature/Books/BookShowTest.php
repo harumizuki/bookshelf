@@ -52,11 +52,11 @@ class BookShowTest extends TestCase
 
     public static function visitors(): array
     {
-        return [[false, 0, 1], [true, 0, 1], [false, 2, 1], [true, 2, 1], [true, 0, 2], [true, 2, 2]];
+        return [[false, 0, 1], [true, 0, 1], [false, 2, 1], [true, 2, 1], [true, 0, 2], [true, 2, 2], [true, 0, 1, true]];
     }
 
     #[DataProvider('visitors')]
-    public function test_detail_binding_eager_loading_and_rendering(bool $authenticated, int $reviewCount, int $visitorId): void
+    public function test_detail_binding_eager_loading_and_rendering(bool $authenticated, int $reviewCount, int $visitorId, bool $favorited = false): void
     {
         if ($authenticated) {
             $user = new User;
@@ -64,14 +64,16 @@ class BookShowTest extends TestCase
             $this->actingAs($user, 'web');
         }
         $queries = [];
-        $this->selectUsing(function ($sql, $bindings) use (&$queries, $reviewCount) {
+        $this->selectUsing(function ($sql, $bindings) use (&$queries, $reviewCount, $favorited, $visitorId) {
             $queries[] = $sql;
             if (str_contains($sql, 'inner join `favorites`') || str_contains($sql, 'inner join `review_likes`')) {
                 if (str_contains($sql, 'from `users`')) {
                     return array_map(fn ($id) => (object) ['id' => 2, 'name' => 'いいね利用者', 'pivot_review_id' => $id, 'pivot_user_id' => 2], [10, 11]);
                 }
 
-                return [];
+                return $favorited && str_contains($sql, 'inner join `favorites`')
+                    ? [(object) ['id' => 3, 'pivot_user_id' => $visitorId, 'pivot_book_id' => 3]]
+                    : [];
             }
             if (str_contains($sql, 'from `books`')) {
                 $this->assertStringContainsString('`id` = ?', $sql);
@@ -114,7 +116,7 @@ class BookShowTest extends TestCase
         $this->assertCount(($reviewCount ? 5 : 3) + ($authenticated ? 2 : 0), $queries);
         $response->assertSee('href="'.route('books.index').'"', false)->assertDontSee('href="#"', false);
         if ($authenticated) {
-            $response->assertSee('<fieldset disabled>', false)->assertSee('レビューを投稿');
+            $response->assertSee('レビューを投稿');
         } else {
             $response->assertSee('href="'.route('login').'"', false);
         }
@@ -122,10 +124,10 @@ class BookShowTest extends TestCase
         $dom = new \DOMDocument;
         @$dom->loadHTML('<?xml encoding="UTF-8">'.$response->getContent());
         $xpath = new \DOMXPath($dom);
-        $this->assertSame($authenticated ? ($visitorId === 1 ? 2 + $reviewCount : 1) : 0, $xpath->query('//main//form')->length);
+        $this->assertSame($authenticated ? ($visitorId === 1 ? 3 + $reviewCount : 2) : 0, $xpath->query('//main//form')->length);
         if ($authenticated && $visitorId === 1) {
             $response->assertSee('href="'.route('books.edit', $book).'"', false);
-            $form = $xpath->query('//main//form')->item(0);
+            $form = $xpath->query('//main//form[@action="'.route('books.destroy', $book).'"]')->item(0);
             $this->assertSame(route('books.destroy', $book), $form->getAttribute('action'));
             $this->assertSame('POST', $form->getAttribute('method'));
             $this->assertSame("return confirm('本当に削除しますか？')", $form->getAttribute('onsubmit'));
@@ -157,8 +159,15 @@ class BookShowTest extends TestCase
         }
         if ($authenticated) {
             $response->assertSee('action="'.route('reviews.store', $book).'"', false);
+            $forms = $xpath->query('//main//form[@action="'.route('favorites.toggle', $book).'"]');
+            $this->assertSame(1, $forms->length);
+            $form = $forms->item(0);
+            $this->assertSame('POST', $form->getAttribute('method'));
+            $this->assertSame(session()->token(), $xpath->query('.//input[@name="_token"]', $form)->item(0)->getAttribute('value'));
+            $this->assertSame($favorited ? 'お気に入りから削除' : 'お気に入りに追加', $xpath->query('.//button', $form)->item(0)->getAttribute('title'));
+            $this->assertSame($favorited ? 'currentColor' : 'none', $xpath->query('.//svg', $form)->item(0)->getAttribute('fill'));
         }
-        foreach (['reviews.like', 'favorites.toggle'] as $name) {
+        foreach (['reviews.like'] as $name) {
             $this->assertFalse(Route::has($name));
         }
     }
