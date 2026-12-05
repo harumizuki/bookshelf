@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\BookController;
 use App\Http\Controllers\FavoriteController;
 use App\Http\Controllers\GenreController;
+use App\Http\Controllers\RankingController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\ReviewLikeController;
 use Illuminate\Support\Facades\Route;
@@ -63,3 +64,5 @@ Route::post('/books/{book}/favorites', [FavoriteController::class, 'toggle'])->m
 Route::get('/favorites', [FavoriteController::class, 'index'])->middleware('auth:web')->name('favorites.index');
 
 Route::post('/reviews/{review}/like', [ReviewLikeController::class, 'toggle'])->middleware('auth:web')->name('reviews.like');
+
+Route::get('/ranking', [RankingController::class, 'index'])->name('ranking.index');

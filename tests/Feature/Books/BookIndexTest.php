@@ -128,7 +128,7 @@ class BookIndexTest extends TestCase
         foreach ($books as $book) {
             $response->assertSee('href="'.route('books.show', $book).'"', false);
         }
-        $response->assertSee('aria-disabled="true"', false)->assertDontSee('href="#"', false);
+        $response->assertSee('href="'.route('ranking.index').'"', false)->assertDontSee('href="#"', false);
     }
 
     public function test_route_and_policy_allow_guests_and_users(): void
