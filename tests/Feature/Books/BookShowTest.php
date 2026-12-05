@@ -52,11 +52,11 @@ class BookShowTest extends TestCase
 
     public static function visitors(): array
     {
-        return [[false, 0, 1], [true, 0, 1], [false, 2, 1], [true, 2, 1], [true, 0, 2], [true, 2, 2], [true, 0, 1, true]];
+        return [[false, 0, 1], [true, 0, 1], [false, 2, 1], [true, 2, 1], [true, 0, 2], [true, 2, 2], [true, 0, 1, true], [true, 2, 2, false, true]];
     }
 
     #[DataProvider('visitors')]
-    public function test_detail_binding_eager_loading_and_rendering(bool $authenticated, int $reviewCount, int $visitorId, bool $favorited = false): void
+    public function test_detail_binding_eager_loading_and_rendering(bool $authenticated, int $reviewCount, int $visitorId, bool $favorited = false, bool $liked = false): void
     {
         if ($authenticated) {
             $user = new User;
@@ -64,11 +64,15 @@ class BookShowTest extends TestCase
             $this->actingAs($user, 'web');
         }
         $queries = [];
-        $this->selectUsing(function ($sql, $bindings) use (&$queries, $reviewCount, $favorited, $visitorId) {
+        $this->selectUsing(function ($sql, $bindings) use (&$queries, $reviewCount, $favorited, $visitorId, $liked) {
             $queries[] = $sql;
             if (str_contains($sql, 'inner join `favorites`') || str_contains($sql, 'inner join `review_likes`')) {
                 if (str_contains($sql, 'from `users`')) {
                     return array_map(fn ($id) => (object) ['id' => 2, 'name' => 'いいね利用者', 'pivot_review_id' => $id, 'pivot_user_id' => 2], [10, 11]);
+                }
+
+                if ($liked && str_contains($sql, 'inner join `review_likes`')) {
+                    return array_map(fn ($id) => (object) ['id' => $id, 'pivot_user_id' => $visitorId, 'pivot_review_id' => $id], [10, 11]);
                 }
 
                 return $favorited && str_contains($sql, 'inner join `favorites`')
@@ -108,7 +112,7 @@ class BookShowTest extends TestCase
         foreach ($book->reviews as $review) {
             $this->assertTrue($review->relationLoaded('user'));
             $this->assertTrue($review->relationLoaded('likedByUsers'));
-            $response->assertSee($review->comment)->assertSee('投稿者')->assertSee('★★★★★')->assertSee('2026/11/20')->assertSee('いいね (1)');
+            $response->assertSee($review->comment)->assertSee('投稿者')->assertSee('★★★★★')->assertSee('2026/11/20')->assertSee($liked ? 'いいね済み (1)' : 'いいね (1)');
         }
         if (! $reviewCount) {
             $response->assertSee('まだレビューはありません。');
@@ -124,7 +128,7 @@ class BookShowTest extends TestCase
         $dom = new \DOMDocument;
         @$dom->loadHTML('<?xml encoding="UTF-8">'.$response->getContent());
         $xpath = new \DOMXPath($dom);
-        $this->assertSame($authenticated ? ($visitorId === 1 ? 3 + $reviewCount : 2) : 0, $xpath->query('//main//form')->length);
+        $this->assertSame($authenticated ? ($visitorId === 1 ? 3 + $reviewCount : 2 + $reviewCount) : 0, $xpath->query('//main//form')->length);
         if ($authenticated && $visitorId === 1) {
             $response->assertSee('href="'.route('books.edit', $book).'"', false);
             $form = $xpath->query('//main//form[@action="'.route('books.destroy', $book).'"]')->item(0);
@@ -142,6 +146,12 @@ class BookShowTest extends TestCase
         $this->assertTrue(Route::has('reviews.store'));
         $this->assertTrue(Route::has('reviews.edit'));
         foreach ($book->reviews as $review) {
+            $likeForms = $xpath->query('//main//form[@action="'.route('reviews.like', $review).'"]');
+            $this->assertSame($authenticated && $visitorId !== 1 ? 1 : 0, $likeForms->length);
+            if ($likeForms->length) {
+                $this->assertSame('POST', $likeForms->item(0)->getAttribute('method'));
+                $this->assertSame(session()->token(), $xpath->query('.//input[@name="_token"]', $likeForms->item(0))->item(0)->getAttribute('value'));
+            }
             if ($authenticated && $visitorId === 1) {
                 $response->assertSee('href="'.route('reviews.edit', $review).'"', false);
                 $forms = $xpath->query('//main//form[@action="'.route('reviews.destroy', $review).'"]');
@@ -167,9 +177,7 @@ class BookShowTest extends TestCase
             $this->assertSame($favorited ? 'お気に入りから削除' : 'お気に入りに追加', $xpath->query('.//button', $form)->item(0)->getAttribute('title'));
             $this->assertSame($favorited ? 'currentColor' : 'none', $xpath->query('.//svg', $form)->item(0)->getAttribute('fill'));
         }
-        foreach (['reviews.like'] as $name) {
-            $this->assertFalse(Route::has($name));
-        }
+        $this->assertTrue(Route::has('reviews.like'));
     }
 
     public function test_missing_book_returns_404_through_implicit_binding(): void

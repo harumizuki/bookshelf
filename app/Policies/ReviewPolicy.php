@@ -8,6 +8,15 @@ use App\Models\User;
 
 class ReviewPolicy
 {
+    public function like(User $user, Review $review): bool
+    {
+        $userId = $user->getAuthIdentifier();
+        $ownerId = $review->user_id;
+
+        return $userId !== null && $ownerId !== null
+            && (string) $userId !== (string) $ownerId;
+    }
+
     public function update(User $user, Review $review): bool
     {
         $userId = $user->getAuthIdentifier();

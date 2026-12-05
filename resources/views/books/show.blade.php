@@ -205,7 +205,7 @@
                                             <!-- いいねボタン -->
                                             @auth
                                                 @if(Auth::user()->likedReviews->contains($review->id))
-                                                    @if (Route::has('reviews.like') && Auth::id() !== $review->user_id)
+                                                    @if (Route::has('reviews.like') && Auth::user()->can('like', $review))
                                                         <form action="{{ route('reviews.like', $review) }}" method="POST" class="inline" novalidate>
                                                     @else
                                                         <div><fieldset disabled>
@@ -217,13 +217,13 @@
                                                             </svg>
                                                             いいね済み ({{ $review->likedByUsers->count() }})
                                                         </button>
-                                                    @if (Route::has('reviews.like') && Auth::id() !== $review->user_id)
+                                                    @if (Route::has('reviews.like') && Auth::user()->can('like', $review))
                                                         </form>
                                                     @else
                                                         </fieldset></div>
                                                     @endif
                                                 @else
-                                                    @if (Route::has('reviews.like') && Auth::id() !== $review->user_id)
+                                                    @if (Route::has('reviews.like') && Auth::user()->can('like', $review))
                                                         <form action="{{ route('reviews.like', $review) }}" method="POST" class="inline" novalidate>
                                                     @else
                                                         <div><fieldset disabled>
@@ -235,7 +235,7 @@
                                                             </svg>
                                                             いいね ({{ $review->likedByUsers->count() }})
                                                         </button>
-                                                    @if (Route::has('reviews.like') && Auth::id() !== $review->user_id)
+                                                    @if (Route::has('reviews.like') && Auth::user()->can('like', $review))
                                                         </form>
                                                     @else
                                                         </fieldset></div>

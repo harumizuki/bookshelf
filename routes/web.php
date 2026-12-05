@@ -5,6 +5,7 @@ use App\Http\Controllers\BookController;
 use App\Http\Controllers\FavoriteController;
 use App\Http\Controllers\GenreController;
 use App\Http\Controllers\ReviewController;
+use App\Http\Controllers\ReviewLikeController;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
 
@@ -60,3 +61,5 @@ Route::delete('/reviews/{review}', [ReviewController::class, 'destroy'])->middle
 
 Route::post('/books/{book}/favorites', [FavoriteController::class, 'toggle'])->middleware('auth:web')->name('favorites.toggle');
 Route::get('/favorites', [FavoriteController::class, 'index'])->middleware('auth:web')->name('favorites.index');
+
+Route::post('/reviews/{review}/like', [ReviewLikeController::class, 'toggle'])->middleware('auth:web')->name('reviews.like');
