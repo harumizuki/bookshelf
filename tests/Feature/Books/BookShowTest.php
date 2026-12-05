@@ -122,7 +122,7 @@ class BookShowTest extends TestCase
         $dom = new \DOMDocument;
         @$dom->loadHTML('<?xml encoding="UTF-8">'.$response->getContent());
         $xpath = new \DOMXPath($dom);
-        $this->assertSame($authenticated ? ($visitorId === 1 ? 2 : 1) : 0, $xpath->query('//main//form')->length);
+        $this->assertSame($authenticated ? ($visitorId === 1 ? 2 + $reviewCount : 1) : 0, $xpath->query('//main//form')->length);
         if ($authenticated && $visitorId === 1) {
             $response->assertSee('href="'.route('books.edit', $book).'"', false);
             $form = $xpath->query('//main//form')->item(0);
@@ -142,14 +142,23 @@ class BookShowTest extends TestCase
         foreach ($book->reviews as $review) {
             if ($authenticated && $visitorId === 1) {
                 $response->assertSee('href="'.route('reviews.edit', $review).'"', false);
+                $forms = $xpath->query('//main//form[@action="'.route('reviews.destroy', $review).'"]');
+                $this->assertSame(1, $forms->length);
+                $form = $forms->item(0);
+                $this->assertSame('POST', $form->getAttribute('method'));
+                $this->assertSame("return confirm('本当に削除しますか？')", $form->getAttribute('onsubmit'));
+                $this->assertSame('DELETE', $xpath->query('.//input[@name="_method"]', $form)->item(0)->getAttribute('value'));
+                $this->assertSame(session()->token(), $xpath->query('.//input[@name="_token"]', $form)->item(0)->getAttribute('value'));
+                $this->assertSame(1, $xpath->query('.//button[@type="submit"]', $form)->length);
             } else {
                 $response->assertDontSee('href="'.route('reviews.edit', $review).'"', false);
+                $response->assertDontSee('action="'.route('reviews.destroy', $review).'"', false);
             }
         }
         if ($authenticated) {
             $response->assertSee('action="'.route('reviews.store', $book).'"', false);
         }
-        foreach (['reviews.like', 'reviews.destroy', 'favorites.toggle'] as $name) {
+        foreach (['reviews.like', 'favorites.toggle'] as $name) {
             $this->assertFalse(Route::has($name));
         }
     }

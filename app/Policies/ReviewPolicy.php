@@ -17,6 +17,11 @@ class ReviewPolicy
             && (string) $userId === (string) $ownerId;
     }
 
+    public function delete(User $user, Review $review): bool
+    {
+        return $this->update($user, $review);
+    }
+
     public function create(User $user, Book $book): bool
     {
         return true;

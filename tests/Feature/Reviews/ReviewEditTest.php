@@ -293,6 +293,6 @@ class ReviewEditTest extends TestCase
         $this->assertSame(ReviewController::class.'@edit', $route->getActionName());
         $this->assertInstanceOf(ReviewPolicy::class, Gate::getPolicyFor(Review::class));
         $this->assertTrue(Route::has('reviews.update'));
-        $this->assertFalse(Route::has('reviews.destroy'));
+        $this->assertTrue(Route::has('reviews.destroy'));
     }
 }

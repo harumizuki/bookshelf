@@ -217,6 +217,6 @@ class ReviewUpdateTest extends TestCase
         $this->assertSame(['PUT'], $route->methods());
         $this->assertSame(['web', 'auth:web'], $route->gatherMiddleware());
         $this->assertSame(ReviewController::class.'@update', $route->getActionName());
-        $this->assertFalse(Route::has('reviews.destroy'));
+        $this->assertTrue(Route::has('reviews.destroy'));
     }
 }

@@ -32,6 +32,18 @@ class ReviewController extends Controller
         return redirect()->route('books.show', $review->book_id)->with('success', 'レビューを更新しました。');
     }
 
+    public function destroy(Review $review): RedirectResponse
+    {
+        $this->authorize('delete', $review);
+
+        $bookId = $review->book_id;
+        if ($review->delete() === false) {
+            throw new \RuntimeException('Failed to delete review.');
+        }
+
+        return redirect()->route('books.show', $bookId)->with('success', 'レビューを削除しました。');
+    }
+
     public function store(StoreReviewRequest $request, Book $book, Review $review): RedirectResponse
     {
         $this->authorize('create', [Review::class, $book]);
