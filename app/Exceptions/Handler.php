@@ -16,7 +16,7 @@ class Handler extends ExceptionHandler
         }
 
         $response = parent::render($request, $e);
-        if ($request->routeIs('api.v1.books.store', 'api.v1.books.update') && $response->getStatusCode() === 500) {
+        if ($request->routeIs('api.v1.books.store', 'api.v1.books.update', 'api.v1.books.destroy') && $response->getStatusCode() === 500) {
             return response()->json(['message' => '処理に失敗しました。'], 500);
         }
 

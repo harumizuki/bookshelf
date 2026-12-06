@@ -27,6 +27,11 @@ abstract class BookApiTestCase extends TestCase
         $this->assertSame('sqlite', $pdo->getAttribute(PDO::ATTR_DRIVER_NAME));
         $this->assertSame('', $pdo->query('PRAGMA database_list')->fetch(PDO::FETCH_ASSOC)['file']);
 
+        $this->createFixtureSchema();
+    }
+
+    protected function createFixtureSchema(): void
+    {
         $this->db->statement('CREATE TABLE books (id INTEGER PRIMARY KEY, user_id INTEGER, title TEXT, author TEXT, isbn TEXT, published_date TEXT, description TEXT, image_url TEXT, created_at TEXT, updated_at TEXT)');
         $this->db->statement('CREATE TABLE genres (id INTEGER PRIMARY KEY, name TEXT)');
         $this->db->statement('CREATE TABLE book_genre (book_id INTEGER, genre_id INTEGER, created_at TEXT, updated_at TEXT)');

@@ -13,6 +13,7 @@ use App\Models\Book;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Response;
 use RuntimeException;
 
 class BookController extends Controller
@@ -109,5 +110,20 @@ class BookController extends Controller
         }
 
         return new BookDetailResource($detail);
+    }
+
+    public function destroy(string $book): Response|JsonResponse
+    {
+        $id = ltrim($book, '0');
+        if (ctype_digit($book) && strlen($id) <= 20) {
+            // BIGINT UNSIGNED fits in 20 decimal digits. Cast the parameter (not the indexed
+            // column) so MySQL compares exactly even beyond PHP's signed integer range.
+            $deleted = Book::whereRaw('id = CAST(? AS DECIMAL(20, 0))', [$id === '' ? '0' : $id])->delete();
+            if ($deleted === 1) {
+                return response()->noContent();
+            }
+        }
+
+        return response()->json(['message' => '書籍が見つかりません。'], 404);
     }
 }
