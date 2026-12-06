@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\IndexBookRequest;
 use App\Http\Resources\Api\V1\BookCollection;
+use App\Http\Resources\Api\V1\BookDetailResource;
 use App\Models\Book;
+use Illuminate\Http\JsonResponse;
 
 class BookController extends Controller
 {
@@ -32,5 +34,21 @@ class BookController extends Controller
         $books->appends($request->safe()->only(['keyword', 'genre_id', 'per_page']));
 
         return new BookCollection($books);
+    }
+
+    public function show(string $book): BookDetailResource|JsonResponse
+    {
+        $query = Book::with([
+            'genres' => fn ($genres) => $genres->orderBy('genres.id'),
+            'reviews' => fn ($reviews) => $reviews->orderByDesc('created_at')->orderByDesc('id'),
+            'reviews.user:id,name',
+        ])->withAvg('reviews', 'rating')->withCount('reviews');
+        $detail = ctype_digit($book) ? $query->find($book) : null;
+
+        if ($detail === null) {
+            return response()->json(['message' => '書籍が見つかりません。'], 404);
+        }
+
+        return new BookDetailResource($detail);
     }
 }

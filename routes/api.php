@@ -20,3 +20,4 @@ Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
 });
 
 Route::get('/v1/books', [BookController::class, 'index'])->name('api.v1.books.index');
+Route::get('/v1/books/{book}', [BookController::class, 'show'])->name('api.v1.books.show');
