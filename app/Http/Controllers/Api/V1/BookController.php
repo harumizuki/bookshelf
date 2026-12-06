@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\IndexBookRequest;
 use App\Http\Requests\Api\V1\StoreBookRequest;
+use App\Http\Requests\Api\V1\UpdateBookRequest;
 use App\Http\Resources\Api\V1\BookCollection;
 use App\Http\Resources\Api\V1\BookDetailResource;
 use App\Http\Resources\Api\V1\BookResource;
 use App\Models\Book;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use RuntimeException;
 
@@ -42,16 +44,37 @@ class BookController extends Controller
 
     public function store(StoreBookRequest $request): JsonResponse
     {
-        $book = new Book($request->safe()->only([
-            'user_id', 'title', 'author', 'isbn', 'published_date', 'description', 'image_url',
-        ]));
+        $created = $this->saveBook(new Book, $request);
 
+        return (new BookResource($created))->response()->setStatusCode(201)
+            ->header('Location', route('api.v1.books.show', $created));
+    }
+
+    public function update(UpdateBookRequest $request, Book $book): BookResource
+    {
+        return new BookResource($this->saveBook($book, $request));
+    }
+
+    private function saveBook(Book $book, StoreBookRequest $request): Book
+    {
         try {
-            $created = $book->getConnection()->transaction(function () use ($book, $request): Book {
-                if (! $book->save()) {
-                    throw new RuntimeException('Failed to create book.');
+            return $book->getConnection()->transaction(function () use ($book, $request): Book {
+                if ($book->exists) {
+                    // Serialize replacements and fill from the latest committed row.
+                    $book = Book::lockForUpdate()->findOrFail($book->getKey());
                 }
-                $book->genres()->attach($request->validated('genres'));
+                $book->fill($request->safe()->only([
+                    'user_id', 'title', 'author', 'isbn', 'published_date', 'description', 'image_url',
+                ]));
+                if (! $book->save()) {
+                    throw new RuntimeException('Failed to save book.');
+                }
+                if ($book->wasRecentlyCreated) {
+                    $book->genres()->attach($request->validated('genres'));
+                } else {
+                    // Compare accepted integer strings (including "+1") with stored IDs consistently.
+                    $book->genres()->sync(array_map('intval', $request->validated('genres')));
+                }
 
                 return Book::with(['genres' => fn ($genres) => $genres->orderBy('genres.id')])
                     ->withAvg('reviews', 'rating')->withCount('reviews')->findOrFail($book->getKey());
@@ -65,14 +88,11 @@ class BookController extends Controller
                 throw $e;
             }
 
-            return response()->json([
+            throw new HttpResponseException(response()->json([
                 'message' => '入力内容に誤りがあります。',
                 'errors' => ['isbn' => [$request->messages()['isbn.unique']]],
-            ], 422);
+            ], 422));
         }
-
-        return (new BookResource($created))->response()->setStatusCode(201)
-            ->header('Location', route('api.v1.books.show', $book));
     }
 
     public function show(string $book): BookDetailResource|JsonResponse
