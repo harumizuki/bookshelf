@@ -7,6 +7,16 @@ use Throwable;
 
 class Handler extends ExceptionHandler
 {
+    public function render($request, Throwable $e)
+    {
+        $response = parent::render($request, $e);
+        if ($request->routeIs('api.v1.books.store') && $response->getStatusCode() === 500) {
+            return response()->json(['message' => '処理に失敗しました。'], 500);
+        }
+
+        return $response;
+    }
+
     /**
      * The list of the inputs that are never flashed to the session on validation exceptions.
      *

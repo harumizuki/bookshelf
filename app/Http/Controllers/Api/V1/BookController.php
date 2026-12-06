@@ -4,10 +4,14 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\IndexBookRequest;
+use App\Http\Requests\Api\V1\StoreBookRequest;
 use App\Http\Resources\Api\V1\BookCollection;
 use App\Http\Resources\Api\V1\BookDetailResource;
+use App\Http\Resources\Api\V1\BookResource;
 use App\Models\Book;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
+use RuntimeException;
 
 class BookController extends Controller
 {
@@ -34,6 +38,41 @@ class BookController extends Controller
         $books->appends($request->safe()->only(['keyword', 'genre_id', 'per_page']));
 
         return new BookCollection($books);
+    }
+
+    public function store(StoreBookRequest $request): JsonResponse
+    {
+        $book = new Book($request->safe()->only([
+            'user_id', 'title', 'author', 'isbn', 'published_date', 'description', 'image_url',
+        ]));
+
+        try {
+            $created = $book->getConnection()->transaction(function () use ($book, $request): Book {
+                if (! $book->save()) {
+                    throw new RuntimeException('Failed to create book.');
+                }
+                $book->genres()->attach($request->validated('genres'));
+
+                return Book::with(['genres' => fn ($genres) => $genres->orderBy('genres.id')])
+                    ->withAvg('reviews', 'rating')->withCount('reviews')->findOrFail($book->getKey());
+            });
+        } catch (UniqueConstraintViolationException $e) {
+            // Match the driver diagnostic, which does not include Laravel's SQL/bindings.
+            $diagnostic = $e->errorInfo[2] ?? '';
+            $isbnConflict = $diagnostic === 'UNIQUE constraint failed: books.isbn'
+                || (($e->errorInfo[1] ?? null) === 1062 && preg_match("/for key '(?:books\.)?books_isbn_unique'$/i", $diagnostic));
+            if (! $isbnConflict) {
+                throw $e;
+            }
+
+            return response()->json([
+                'message' => '入力内容に誤りがあります。',
+                'errors' => ['isbn' => [$request->messages()['isbn.unique']]],
+            ], 422);
+        }
+
+        return (new BookResource($created))->response()->setStatusCode(201)
+            ->header('Location', route('api.v1.books.show', $book));
     }
 
     public function show(string $book): BookDetailResource|JsonResponse
