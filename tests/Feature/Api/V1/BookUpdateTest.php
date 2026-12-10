@@ -60,7 +60,7 @@ class BookUpdateTest extends BookApiTestCase
                 'published_date' => '2024-02-29', 'description' => null, 'image_url' => null,
                 'created_at' => '2026-01-01T00:00:00.000000Z', 'updated_at' => '2026-12-06T12:00:00.000000Z',
                 'genres' => [['id' => 2, 'name' => '随筆'], ['id' => 4, 'name' => '科学']],
-                'reviews_count' => 3, 'reviews_avg_rating' => 3.67,
+                'reviews_count' => 3, 'reviews_avg_rating' => 3.7,
             ]]);
 
         [$saved, $links] = $this->savedState();

@@ -43,7 +43,7 @@ class BookShowTest extends BookApiTestCase
                 'description' => '紹介文', 'image_url' => 'https://example.com/book.jpg',
                 'created_at' => '2026-01-01T00:00:00.000000Z', 'updated_at' => null,
                 'genres' => [['id' => 1, 'name' => '小説'], ['id' => 2, 'name' => '随筆']],
-                'reviews_count' => 3, 'reviews_avg_rating' => 3.67,
+                'reviews_count' => 3, 'reviews_avg_rating' => 3.7,
                 'reviews' => [
                     ['id' => 2, 'user' => $author, 'rating' => 5, 'comment' => '感想2', 'created_at' => $postedAt],
                     ['id' => 1, 'user' => $author, 'rating' => 1, 'comment' => '感想1', 'created_at' => $postedAt],

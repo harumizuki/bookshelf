@@ -40,9 +40,31 @@ class BookIndexTest extends BookApiTestCase
             'isbn' => '0000000000001', 'published_date' => '1905-01-01', 'description' => null,
             'image_url' => null, 'created_at' => '2026-01-01T00:00:00.000000Z', 'updated_at' => null,
             'genres' => [['id' => 1, 'name' => '小説'], ['id' => 2, 'name' => '随筆']],
-            'reviews_count' => 3, 'reviews_avg_rating' => 3.67,
+            'reviews_count' => 3, 'reviews_avg_rating' => 3.7,
         ], $first);
         $this->assertSame(['data', 'links', 'meta'], array_keys($response->json()));
+    }
+
+    public static function averageRatings(): array
+    {
+        return [
+            'below halfway' => [[3, 3, 3, 3, 3, 3, 4], 3.1],
+            'exactly halfway' => [[3, 3, 3, 4], 3.3],
+            'whole number' => [[3, 5], 4],
+        ];
+    }
+
+    #[DataProvider('averageRatings')]
+    public function test_average_is_returned_as_a_rounded_json_number(array $ratings, int|float $expected): void
+    {
+        $this->book(1);
+        foreach ($ratings as $rating) {
+            $this->db->table('reviews')->insert(['book_id' => 1, 'user_id' => 7, 'rating' => $rating]);
+        }
+
+        $this->getJson('/api/v1/books')->assertOk()
+            ->assertJsonPath('data.0.reviews_avg_rating', $expected)
+            ->assertJsonPath('data.0.reviews_count', count($ratings));
     }
 
     public function test_literal_keyword_and_empty_filters(): void

@@ -22,7 +22,7 @@ class BookResource extends JsonResource
             'updated_at' => $this->updated_at?->toISOString(),
             'genres' => $this->genres->map(fn ($genre) => ['id' => (int) $genre->id, 'name' => $genre->name]),
             'reviews_count' => (int) $this->reviews_count,
-            'reviews_avg_rating' => $this->reviews_avg_rating === null ? null : round((float) $this->reviews_avg_rating, 2),
+            'reviews_avg_rating' => $this->reviews_avg_rating === null ? null : round((float) $this->reviews_avg_rating, 1),
         ];
     }
 }
