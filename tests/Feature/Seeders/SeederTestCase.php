@@ -33,5 +33,16 @@ abstract class SeederTestCase extends TestCase
         ] as $migration) {
             (require database_path("migrations/{$migration}.php"))->up();
         }
+
+        // SQLite requires the rating CHECK in CREATE TABLE rather than ALTER TABLE.
+        DB::statement('CREATE TABLE reviews (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users ON DELETE RESTRICT ON UPDATE RESTRICT,
+            book_id INTEGER NOT NULL REFERENCES books ON DELETE CASCADE ON UPDATE RESTRICT,
+            rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5), comment TEXT NOT NULL,
+            created_at TEXT, updated_at TEXT
+        )');
+        (require database_path('migrations/2026_11_19_000005_create_favorites_table.php'))->up();
+        (require database_path('migrations/2026_11_19_000006_create_review_likes_table.php'))->up();
     }
 }
