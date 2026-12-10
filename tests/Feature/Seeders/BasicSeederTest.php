@@ -8,40 +8,10 @@ use App\Models\User;
 use Database\Seeders\BookSeeder;
 use Database\Seeders\GenreSeeder;
 use Database\Seeders\UserSeeder;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use PDO;
-use Tests\TestCase;
 
-class BasicSeederTest extends TestCase
+class BasicSeederTest extends SeederTestCase
 {
-    protected function setUp(): void
-    {
-        parent::setUp();
-        if (! in_array('sqlite', PDO::getAvailableDrivers(), true)) {
-            $this->markTestSkipped('pdo_sqlite is required.');
-        }
-        config([
-            'database.default' => 'seeder_memory',
-            'database.connections' => ['seeder_memory' => [
-                'driver' => 'sqlite', 'database' => ':memory:', 'foreign_key_constraints' => true,
-            ]],
-        ]);
-        $pdo = DB::connection()->getPdo();
-        $this->assertSame('sqlite', $pdo->getAttribute(PDO::ATTR_DRIVER_NAME));
-        $this->assertSame('', $pdo->query('PRAGMA database_list')->fetch(PDO::FETCH_ASSOC)['file']);
-        $this->assertSame(1, (int) $pdo->query('PRAGMA foreign_keys')->fetchColumn());
-
-        foreach ([
-            '2014_10_12_000000_create_users_table',
-            '2026_11_19_000001_create_genres_table',
-            '2026_11_19_000002_create_books_table',
-            '2026_11_19_000004_create_book_genre_table',
-        ] as $migration) {
-            (require database_path("migrations/{$migration}.php"))->up();
-        }
-    }
-
     public function test_seeders_create_the_specified_accounts_books_and_genre_links(): void
     {
         $this->seed([UserSeeder::class, GenreSeeder::class, BookSeeder::class]);
