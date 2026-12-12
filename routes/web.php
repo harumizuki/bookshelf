@@ -21,9 +21,7 @@ use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
 |
 */
 
-Route::get('/', function () {
-    return view('welcome');
-});
+Route::get('/', [BookController::class, 'index']);
 
 Route::middleware('guest:web')->group(function () {
     Route::view('/login', 'auth.login')->name('login');
