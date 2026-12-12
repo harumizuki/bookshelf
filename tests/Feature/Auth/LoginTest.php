@@ -91,10 +91,32 @@ class LoginTest extends TestCase
     public function test_failed_credentials_preserve_guest_and_never_flash_password(string $email, string $password, bool $exists): void
     {
         $this->expectAttempt($email, $password, $exists);
-        $this->from('/login')->post('/login', compact('email', 'password'))
-            ->assertRedirect('/login')->assertSessionHasErrors(['email' => trans('auth.failed')])
+        $message = 'メールアドレスまたはパスワードが正しくありません。';
+        $response = $this->from('/login')->post('/login', compact('email', 'password'));
+        $response->assertRedirect('/login')->assertSessionHasErrors(['email' => $message])
             ->assertSessionHas('_old_input.email', $email)->assertSessionMissing('_old_input.password');
+        $this->withoutVite();
+        $this->followRedirects($response)->assertOk()->assertViewIs('auth.login')
+            ->assertSeeText($message)->assertSee('value="'.$email.'"', false);
         $this->assertGuest('web');
+    }
+
+    public function test_repeated_failures_temporarily_block_valid_credentials(): void
+    {
+        $invalid = ['email' => $this->user->email, 'password' => 'wrong-password'];
+        $this->provider->shouldReceive('retrieveByCredentials')->with($invalid)->times(5)->andReturn($this->user);
+        $this->provider->shouldReceive('validateCredentials')->with($this->user, $invalid)->times(5)->andReturn(false);
+        for ($i = 0; $i < 5; $i++) {
+            $this->postJson('/login', $invalid)->assertUnprocessable()
+                ->assertJsonPath('errors.email.0', 'メールアドレスまたはパスワードが正しくありません。');
+        }
+
+        $this->postJson('/login', $this->credentials())->assertTooManyRequests()->assertJsonValidationErrors('email');
+        $this->assertGuest('web');
+        $this->travel(61)->seconds();
+        $this->expectAttempt($this->user->email, 'abcdefgh', true);
+        $this->post('/login', $this->credentials())->assertRedirect('/');
+        $this->assertAuthenticatedAs($this->user, 'web');
     }
 
     public function test_invalid_input_is_rejected_before_credentials_are_checked(): void
@@ -103,6 +125,18 @@ class LoginTest extends TestCase
         $this->postJson('/login', ['email' => ['invalid'], 'password' => ['invalid']])->assertUnprocessable()
             ->assertJsonPath('errors.email.0', 'メールアドレスは文字列で入力してください。')
             ->assertJsonPath('errors.password.0', 'パスワードは文字列で入力してください。');
+        $this->assertGuest('web');
+    }
+
+    public function test_empty_login_form_displays_the_required_field_messages(): void
+    {
+        $this->provider->shouldNotReceive('retrieveByCredentials');
+        $this->withoutVite();
+        $response = $this->from('/login')->post('/login');
+        $response->assertRedirect('/login');
+        $this->followRedirects($response)->assertOk()
+            ->assertSeeText('メールアドレスを入力してください。')
+            ->assertSeeText('パスワードを入力してください。');
         $this->assertGuest('web');
     }
 
