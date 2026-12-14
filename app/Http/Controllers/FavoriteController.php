@@ -26,13 +26,19 @@ class FavoriteController extends Controller
         $this->authorize('favorite', $book);
 
         $user = $request->user('web');
-        $favorites = $user->favoriteBooks();
-        if ($favorites->whereKey($book->getKey())->exists()) {
-            if ($favorites->detach($book->getKey()) !== 1) {
-                throw new \RuntimeException('Failed to remove favorite.');
+        $message = $book->getConnection()->transaction(function () use ($book, $user): string {
+            // The book exists even when there is no favorite row to lock.
+            $book->newQuery()->lockForUpdate()->findOrFail($book->getKey(), ['id']);
+
+            $favorites = $user->favoriteBooks();
+            if ($favorites->whereKey($book->getKey())->exists()) {
+                if ($favorites->detach($book->getKey()) !== 1) {
+                    throw new \RuntimeException('Failed to remove favorite.');
+                }
+
+                return 'お気に入りを解除しました。';
             }
-            $message = 'お気に入りを解除しました。';
-        } else {
+
             $pivot = $favorites->newPivot([
                 'user_id' => $user->getAuthIdentifier(),
                 'book_id' => $book->getKey(),
@@ -41,8 +47,9 @@ class FavoriteController extends Controller
             if ($pivot->save() === false) {
                 throw new \RuntimeException('Failed to add favorite.');
             }
-            $message = 'お気に入りに追加しました。';
-        }
+
+            return 'お気に入りに追加しました。';
+        });
 
         return redirect()->route('books.show', $book)->with('success', $message);
     }

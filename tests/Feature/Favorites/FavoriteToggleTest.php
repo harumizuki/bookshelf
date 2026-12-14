@@ -12,10 +12,12 @@ use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
+use Illuminate\Database\MySqlConnection;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Mockery;
+use PDO;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -35,14 +37,12 @@ class FavoriteToggleTest extends TestCase
         config(['session.driver' => 'array', 'cache.default' => 'array']);
         $this->resolver = Model::getConnectionResolver();
         $database = Mockery::mock(DatabaseManager::class);
-        $database->shouldNotReceive('connection');
         $this->app->instance('db', $database);
         Model::setConnectionResolver($database);
-        $this->book = Mockery::mock(Book::class)->makePartial();
+        $this->book = new Book;
         $this->book->setRawAttributes(['id' => 42, 'user_id' => 8]);
         $this->book->exists = true;
-        $this->book->shouldReceive('resolveRouteBinding')->andReturnUsing(fn ($id, $field = null) => (string) $id === '42' ? $this->book : null);
-        $this->app->bind(Book::class, fn () => $this->book);
+        Route::bind('book', fn ($id) => (string) $id === '42' ? $this->book : abort(404));
         $this->user = Mockery::mock(User::class)->makePartial();
         $this->user->setRawAttributes(['id' => 7]);
         $this->favorites = Mockery::mock(BelongsToMany::class);
@@ -54,9 +54,34 @@ class FavoriteToggleTest extends TestCase
         parent::tearDown();
     }
 
-    private function relation(bool $exists): void
+    private function expectBookLock(bool $commit, bool $bookExists = true): void
     {
-        $this->user->shouldReceive('favoriteBooks')->once()->andReturn($this->favorites);
+        $pdo = Mockery::mock(PDO::class);
+        $pdo->shouldReceive('beginTransaction')->once()->andReturn(true);
+        if ($commit) {
+            $pdo->shouldReceive('commit')->once()->andReturn(true);
+            $pdo->shouldNotReceive('rollBack');
+        } else {
+            $pdo->shouldReceive('inTransaction')->once()->andReturn(true);
+            $pdo->shouldReceive('rollBack')->once()->andReturn(true);
+            $pdo->shouldNotReceive('commit');
+        }
+
+        $connection = Mockery::mock(MySqlConnection::class.'[select]', [$pdo, 'testing'])->makePartial();
+        $this->app['db']->shouldReceive('connection')->with(null)->andReturn($connection);
+        $connection->shouldReceive('select')->once()->globally()->ordered()
+            ->with('select `id` from `books` where `books`.`id` = ? limit 1 for update', [42], false)
+            ->andReturnUsing(function () use ($connection, $bookExists) {
+                $this->assertSame(1, $connection->transactionLevel());
+
+                return $bookExists ? [(object) ['id' => 42]] : [];
+            });
+    }
+
+    private function relation(bool $exists, bool $commit = true): void
+    {
+        $this->expectBookLock($commit);
+        $this->user->shouldReceive('favoriteBooks')->once()->globally()->ordered()->andReturn($this->favorites);
         $this->favorites->shouldReceive('whereKey')->once()->with(42)->andReturnSelf();
         $this->favorites->shouldReceive('exists')->once()->andReturn($exists);
     }
@@ -103,6 +128,15 @@ class FavoriteToggleTest extends TestCase
         $this->post('/books/999/favorites')->assertNotFound()->assertSessionMissing('success');
     }
 
+    public function test_book_deleted_after_route_binding_returns_404_without_toggling(): void
+    {
+        $this->actingAs($this->user, 'web');
+        $this->expectBookLock(commit: false, bookExists: false);
+        $this->user->shouldNotReceive('favoriteBooks');
+
+        $this->post('/books/42/favorites')->assertNotFound()->assertSessionMissing('success');
+    }
+
     public function test_controller_honors_policy_denial_before_relation_access(): void
     {
         $this->actingAs($this->user, 'web');
@@ -122,7 +156,7 @@ class FavoriteToggleTest extends TestCase
     public function test_failures_propagate_without_success(bool $existing, bool $throws): void
     {
         $this->actingAs($this->user, 'web');
-        $this->relation($existing);
+        $this->relation($existing, commit: false);
         $exception = new QueryException('testing', 'favorites mutation', [], new \RuntimeException('Simulated SQL failure, including unique conflict'));
         if ($existing) {
             $call = $this->favorites->shouldReceive('detach')->once()->with(42);
