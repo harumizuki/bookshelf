@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Book;
 
 use Closure;
+use Illuminate\Database\Connection;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -39,6 +40,31 @@ class StoreBookRequest extends FormRequest
                 'integer', 'min:1', 'distinct', Rule::exists('genres', 'id'),
             ],
         ];
+    }
+
+    // Call inside the book transaction, before locking/writing the book or its pivot.
+    public function lockValidatedGenres(Connection $connection): array
+    {
+        $genres = $this->validated('genres');
+        $ids = array_map('intval', $genres);
+        $ordered = $ids;
+        sort($ordered);
+
+        // Concurrent books can share a genre, but DELETE must wait until commit.
+        $locked = $connection->table('genres')->whereIn('id', $ordered)
+            ->orderBy('id')->sharedLock()->pluck('id')->all();
+
+        $missing = array_diff($ids, $locked);
+        if ($missing) {
+            $validator = $this->getValidatorInstance();
+            $message = $this->messages()['genres.*.exists'];
+            foreach (array_keys($missing) as $index) {
+                $validator->errors()->add("genres.$index", $message);
+            }
+            $this->failedValidation($validator);
+        }
+
+        return $genres;
     }
 
     public function messages(): array

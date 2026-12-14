@@ -60,6 +60,7 @@ class BookController extends Controller
     {
         try {
             return $book->getConnection()->transaction(function () use ($book, $request): Book {
+                $genreIds = $request->lockValidatedGenres($book->getConnection());
                 if ($book->exists) {
                     // Serialize replacements and fill from the latest committed row.
                     $book = Book::lockForUpdate()->findOrFail($book->getKey());
@@ -71,10 +72,10 @@ class BookController extends Controller
                     throw new RuntimeException('Failed to save book.');
                 }
                 if ($book->wasRecentlyCreated) {
-                    $book->genres()->attach($request->validated('genres'));
+                    $book->genres()->attach($genreIds);
                 } else {
                     // Compare accepted integer strings (including "+1") with stored IDs consistently.
-                    $book->genres()->sync(array_map('intval', $request->validated('genres')));
+                    $book->genres()->sync(array_map('intval', $genreIds));
                 }
 
                 return Book::with(['genres' => fn ($genres) => $genres->orderBy('genres.id')])

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\Genre\StoreGenreRequest;
 use App\Http\Requests\Genre\UpdateGenreRequest;
 use App\Models\Genre;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
@@ -70,8 +71,19 @@ class GenreController extends Controller
     {
         $this->authorize('delete', $genre);
 
-        if ($genre->delete() === false) {
-            throw new \RuntimeException('Failed to delete genre.');
+        try {
+            if ($genre->delete() === false) {
+                throw new \RuntimeException('Failed to delete genre.');
+            }
+        } catch (QueryException $e) {
+            // DELETE can wait for a book's shared lock after the policy check.
+            // Only this RESTRICT violation means the genre is now in use.
+            if (($e->errorInfo[1] ?? null) === 1451
+                && str_contains($e->errorInfo[2] ?? '', 'CONSTRAINT `book_genre_genre_id_foreign`')) {
+                abort(403);
+            }
+
+            throw $e;
         }
 
         return redirect()->route('genres.index')->with('success', 'ジャンルを削除しました。');

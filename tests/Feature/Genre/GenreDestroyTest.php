@@ -9,9 +9,11 @@ use Illuminate\Database\ConnectionResolverInterface;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Mockery;
+use PDOException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -138,6 +140,48 @@ class GenreDestroyTest extends TestCase
             $this->fail('A false deletion result must raise an exception.');
         } catch (\RuntimeException $exception) {
             $this->assertSame('Failed to delete genre.', $exception->getMessage());
+            $this->assertFalse(session()->has('success'));
+        }
+    }
+
+    private function deleteFailure(int $code, string $constraint): QueryException
+    {
+        $previous = new PDOException;
+        $previous->errorInfo = ['23000', $code, "Cannot delete or update a parent row: a foreign key constraint fails (`testing`.`book_genre`, CONSTRAINT `$constraint` FOREIGN KEY (`genre_id`) REFERENCES `genres` (`id`))"];
+
+        return new QueryException('mysql', 'delete from `genres` where `id` = ?', [7], $previous);
+    }
+
+    public function test_book_linked_after_policy_check_prevents_genre_deletion(): void
+    {
+        $this->login(1);
+        $this->expectBookCheck(false);
+        $this->genre->shouldReceive('delete')->once()->globally()->ordered()
+            ->andThrow($this->deleteFailure(1451, 'book_genre_genre_id_foreign'));
+
+        $this->delete('/_test/genre')->assertForbidden()->assertSessionMissing('success');
+        $this->assertTrue($this->genre->exists);
+    }
+
+    public static function unrelatedErrors(): array
+    {
+        return [[1451, 'another_genre_id_foreign'], [1452, 'book_genre_genre_id_foreign']];
+    }
+
+    #[DataProvider('unrelatedErrors')]
+    public function test_other_database_errors_still_propagate(int $code, string $constraint): void
+    {
+        $this->login(1);
+        $this->expectBookCheck(false);
+        $error = $this->deleteFailure($code, $constraint);
+        $this->genre->shouldReceive('delete')->once()->andThrow($error);
+        $this->withoutExceptionHandling();
+
+        try {
+            $this->delete('/_test/genre');
+            $this->fail('Expected the original database exception.');
+        } catch (QueryException $caught) {
+            $this->assertSame($error, $caught);
             $this->assertFalse(session()->has('success'));
         }
     }

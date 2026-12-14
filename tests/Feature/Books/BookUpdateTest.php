@@ -43,7 +43,16 @@ class BookUpdateTest extends TestCase
         $this->connection = Mockery::mock(MySqlConnection::class.'[select]', [function () {
             throw new \LogicException('Real database access is forbidden.');
         }, 'testing'])->makePartial();
-        $this->connection->shouldReceive('select')->andReturnUsing(function ($sql) {
+        $this->connection->shouldReceive('select')->andReturnUsing(function ($sql, $bindings, $useReadPdo) {
+            if (str_starts_with($sql, 'select `id` from `genres`')) {
+                $this->assertSame(1, $this->connection->transactionLevel());
+                $this->assertFalse($useReadPdo);
+                $this->assertStringEndsWith('order by `id` asc lock in share mode', $sql);
+                $this->assertContains($bindings, [[3], [9], [3, 9]]);
+
+                return array_map(fn ($id) => (object) ['id' => $id], $bindings);
+            }
+
             $this->assertTrue($this->allowGenreRead, 'Unexpected SELECT');
             $this->assertSame('select * from `genres` order by `id` asc', $sql);
 
@@ -119,6 +128,7 @@ class BookUpdateTest extends TestCase
             'optional empty' => [['description' => '', 'image_url' => '']],
             'maximum lengths' => [['title' => str_repeat('本', 255), 'author' => str_repeat('著', 255), 'description' => str_repeat('説', 10000), 'image_url' => 'https://example.com/'.str_repeat('a', 2048 - strlen('https://example.com/'))]],
             'one integer genre' => [['genres' => [3]]],
+            'reverse genre order' => [['genres' => ['9', '3']]],
             'replace genre' => [['genres' => ['9']]],
             'future date' => [['published_date' => '2099-12-31']],
             'minimum date' => [['published_date' => '1000-01-01']],

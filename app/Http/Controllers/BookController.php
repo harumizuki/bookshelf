@@ -25,9 +25,9 @@ class BookController extends Controller
         $this->authorize('create', Book::class);
 
         $data = $request->safe()->only(['title', 'author', 'isbn', 'published_date', 'description', 'image_url']);
-        $genreIds = $request->validated('genres');
 
-        $book->getConnection()->transaction(function () use ($book, $request, $data, $genreIds): void {
+        $book->getConnection()->transaction(function () use ($book, $request, $data): void {
+            $genreIds = $request->lockValidatedGenres($book->getConnection());
             $book->fill($data);
             $book->user_id = $request->user('web')->getAuthIdentifier();
             if ($book->save() === false) {
@@ -54,9 +54,9 @@ class BookController extends Controller
         $this->authorize('update', $book);
 
         $data = $request->safe()->only(['title', 'author', 'isbn', 'published_date', 'description', 'image_url']);
-        $genreIds = $request->validated('genres');
 
-        $book->getConnection()->transaction(function () use ($book, $data, $genreIds): void {
+        $book->getConnection()->transaction(function () use ($book, $request, $data): void {
+            $genreIds = $request->lockValidatedGenres($book->getConnection());
             $book->fill($data);
             if ($book->save() === false) {
                 throw new \RuntimeException('Failed to update book.');
