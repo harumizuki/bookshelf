@@ -26,7 +26,7 @@ class FavoriteController extends Controller
         $this->authorize('favorite', $book);
 
         $user = $request->user('web');
-        $message = $book->getConnection()->transaction(function () use ($book, $user): string {
+        $removed = $book->getConnection()->transaction(function () use ($book, $user): bool {
             // The book exists even when there is no favorite row to lock.
             $book->newQuery()->lockForUpdate()->findOrFail($book->getKey(), ['id']);
 
@@ -36,7 +36,7 @@ class FavoriteController extends Controller
                     throw new \RuntimeException('Failed to remove favorite.');
                 }
 
-                return 'お気に入りを解除しました。';
+                return true;
             }
 
             $pivot = $favorites->newPivot([
@@ -48,9 +48,16 @@ class FavoriteController extends Controller
                 throw new \RuntimeException('Failed to add favorite.');
             }
 
-            return 'お気に入りに追加しました。';
+            return false;
         });
 
-        return redirect()->route('books.show', $book)->with('success', $message);
+        // Use the Referer only to identify the list, never as a redirect URL.
+        $source = explode('?', (string) $request->headers->get('referer'), 2)[0];
+        if ($removed && in_array($source, [route('favorites.index'), route('favorites.index', absolute: false)], true)) {
+            return redirect()->route('favorites.index');
+        }
+
+        return redirect()->route('books.show', $book)
+            ->with('success', $removed ? 'お気に入りを解除しました。' : 'お気に入りに追加しました。');
     }
 }
