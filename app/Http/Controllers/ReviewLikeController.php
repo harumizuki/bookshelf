@@ -13,13 +13,19 @@ class ReviewLikeController extends Controller
         $this->authorize('like', $review);
 
         $user = $request->user('web');
-        $likes = $user->likedReviews();
-        if ($likes->whereKey($review->getKey())->exists()) {
-            if ($likes->detach($review->getKey()) !== 1) {
-                throw new \RuntimeException('Failed to remove review like.');
+        $message = $review->getConnection()->transaction(function () use ($review, $user): string {
+            // Lock the review even when there is no like row yet. Deletion also locks this row.
+            $review->newQuery()->lockForUpdate()->findOrFail($review->getKey(), ['id']);
+
+            $likes = $user->likedReviews();
+            if ($likes->whereKey($review->getKey())->exists()) {
+                if ($likes->detach($review->getKey()) !== 1) {
+                    throw new \RuntimeException('Failed to remove review like.');
+                }
+
+                return 'いいねを解除しました。';
             }
-            $message = 'いいねを解除しました。';
-        } else {
+
             $pivot = $likes->newPivot([
                 'user_id' => $user->getAuthIdentifier(),
                 'review_id' => $review->getKey(),
@@ -28,8 +34,9 @@ class ReviewLikeController extends Controller
             if ($pivot->save() === false) {
                 throw new \RuntimeException('Failed to add review like.');
             }
-            $message = 'いいねしました。';
-        }
+
+            return 'いいねしました。';
+        });
 
         return redirect()->route('books.show', $review->book_id)->with('success', $message);
     }

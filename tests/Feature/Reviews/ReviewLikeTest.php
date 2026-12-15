@@ -12,10 +12,12 @@ use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
+use Illuminate\Database\MySqlConnection;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Mockery;
+use PDO;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -35,14 +37,12 @@ class ReviewLikeTest extends TestCase
         config(['session.driver' => 'array', 'cache.default' => 'array']);
         $this->resolver = Model::getConnectionResolver();
         $database = Mockery::mock(DatabaseManager::class);
-        $database->shouldNotReceive('connection');
         $this->app->instance('db', $database);
         Model::setConnectionResolver($database);
-        $this->review = Mockery::mock(Review::class)->makePartial();
+        $this->review = new Review;
         $this->review->setRawAttributes(['id' => 42, 'user_id' => 8, 'book_id' => 3]);
         $this->review->exists = true;
-        $this->review->shouldReceive('resolveRouteBinding')->andReturnUsing(fn ($id, $field = null) => (string) $id === '42' ? $this->review : null);
-        $this->app->bind(Review::class, fn () => $this->review);
+        Route::bind('review', fn ($id) => (string) $id === '42' ? $this->review : abort(404));
         $this->user = Mockery::mock(User::class)->makePartial();
         $this->user->setRawAttributes(['id' => 7]);
         $this->likes = Mockery::mock(BelongsToMany::class);
@@ -54,9 +54,34 @@ class ReviewLikeTest extends TestCase
         parent::tearDown();
     }
 
-    private function relation(bool $exists): void
+    private function expectReviewLock(bool $commit, bool $reviewExists = true): void
     {
-        $this->user->shouldReceive('likedReviews')->once()->andReturn($this->likes);
+        $pdo = Mockery::mock(PDO::class);
+        $pdo->shouldReceive('beginTransaction')->once()->andReturn(true);
+        if ($commit) {
+            $pdo->shouldReceive('commit')->once()->andReturn(true);
+            $pdo->shouldNotReceive('rollBack');
+        } else {
+            $pdo->shouldReceive('inTransaction')->once()->andReturn(true);
+            $pdo->shouldReceive('rollBack')->once()->andReturn(true);
+            $pdo->shouldNotReceive('commit');
+        }
+
+        $connection = Mockery::mock(MySqlConnection::class.'[select]', [$pdo, 'testing'])->makePartial();
+        $this->app['db']->shouldReceive('connection')->with(null)->andReturn($connection);
+        $connection->shouldReceive('select')->once()->globally()->ordered()
+            ->with('select `id` from `reviews` where `reviews`.`id` = ? limit 1 for update', [42], false)
+            ->andReturnUsing(function () use ($connection, $reviewExists) {
+                $this->assertSame(1, $connection->transactionLevel());
+
+                return $reviewExists ? [(object) ['id' => 42]] : [];
+            });
+    }
+
+    private function relation(bool $exists, bool $commit = true): void
+    {
+        $this->expectReviewLock($commit);
+        $this->user->shouldReceive('likedReviews')->once()->globally()->ordered()->andReturn($this->likes);
         $this->likes->shouldReceive('whereKey')->once()->with(42)->andReturnSelf();
         $this->likes->shouldReceive('exists')->once()->andReturn($exists);
     }
@@ -103,6 +128,15 @@ class ReviewLikeTest extends TestCase
         $this->post('/reviews/999/like')->assertNotFound()->assertSessionMissing('success');
     }
 
+    public function test_review_deleted_after_route_binding_returns_404_without_toggling(): void
+    {
+        $this->actingAs($this->user, 'web');
+        $this->expectReviewLock(commit: false, reviewExists: false);
+        $this->user->shouldNotReceive('likedReviews');
+
+        $this->post('/reviews/42/like')->assertNotFound()->assertSessionMissing('success');
+    }
+
     public function test_controller_honors_policy_denial_before_relation_access(): void
     {
         $this->actingAs($this->user, 'web');
@@ -144,7 +178,7 @@ class ReviewLikeTest extends TestCase
     public function test_failures_propagate_without_success(bool $existing, bool $throws): void
     {
         $this->actingAs($this->user, 'web');
-        $this->relation($existing);
+        $this->relation($existing, commit: false);
         $exception = new QueryException('testing', 'review_likes mutation', [], new \RuntimeException('Simulated SQL failure, including unique conflict'));
         if ($existing) {
             $call = $this->likes->shouldReceive('detach')->once()->with(42);
