@@ -31,23 +31,39 @@
                                 <!-- お気に入りボタン -->
                                 @auth
                                     @if(Auth::user()->favoriteBooks->contains($book->id))
-                                        <form action="{{ route('favorites.toggle', $book) }}" method="POST" novalidate>
+                                        @if (Route::has('favorites.toggle'))
+                                            <form action="{{ route('favorites.toggle', $book) }}" method="POST" novalidate>
+                                        @else
+                                            <div><fieldset disabled>
+                                        @endif
                                             @csrf
                                             <button type="submit" class="text-red-500 hover:text-red-700" title="お気に入りから削除">
                                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="currentColor" viewBox="0 0 24 24">
                                                     <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
                                                 </svg>
                                             </button>
-                                        </form>
+                                        @if (Route::has('favorites.toggle'))
+                                            </form>
+                                        @else
+                                            </fieldset></div>
+                                        @endif
                                     @else
-                                        <form action="{{ route('favorites.toggle', $book) }}" method="POST" novalidate>
+                                        @if (Route::has('favorites.toggle'))
+                                            <form action="{{ route('favorites.toggle', $book) }}" method="POST" novalidate>
+                                        @else
+                                            <div><fieldset disabled>
+                                        @endif
                                             @csrf
                                             <button type="submit" class="text-gray-400 hover:text-red-500" title="お気に入りに追加">
                                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                                     <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/>
                                                 </svg>
                                             </button>
-                                        </form>
+                                        @if (Route::has('favorites.toggle'))
+                                            </form>
+                                        @else
+                                            </fieldset></div>
+                                        @endif
                                     @endif
                                 @else
                                     <a href="{{ route('login') }}" class="text-gray-400 hover:text-red-500" title="お気に入りに追加するにはログインしてください">
@@ -76,18 +92,32 @@
 
                             <div class="flex gap-2 mt-4">
                                 @can('update', $book)
-                                    <a href="{{ route('books.edit', $book) }}" class="bg-yellow-500 hover:bg-yellow-700 text-white font-bold py-2 px-4 rounded">
+                                    @if (Route::has('books.edit'))
+                                        <a href="{{ route('books.edit', $book) }}" class="bg-yellow-500 hover:bg-yellow-700 text-white font-bold py-2 px-4 rounded">
                                         編集
                                     </a>
+                                    @else
+                                        <span aria-disabled="true" class="bg-yellow-500 hover:bg-yellow-700 text-white font-bold py-2 px-4 rounded">
+                                        編集
+                                    </span>
+                                    @endif
                                 @endcan
                                 @can('delete', $book)
-                                    <form action="{{ route('books.destroy', $book) }}" method="POST" onsubmit="return confirm('本当に削除しますか？')" novalidate>
+                                    @if (Route::has('books.destroy'))
+                                        <form action="{{ route('books.destroy', $book) }}" method="POST" onsubmit="return confirm('本当に削除しますか？')" novalidate>
+                                    @else
+                                        <div><fieldset disabled>
+                                    @endif
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded">
                                             削除
                                         </button>
-                                    </form>
+                                    @if (Route::has('books.destroy'))
+                                        </form>
+                                    @else
+                                        </fieldset></div>
+                                    @endif
                                 @endcan
                             </div>
                         </div>
@@ -99,16 +129,26 @@
 
                         @auth
                             <!-- レビュー投稿フォーム -->
+                            @php
+                                $oldRating = old('rating');
+                                $selectedRating = is_int($oldRating) || is_string($oldRating) ? (string) $oldRating : '';
+                                $oldComment = old('comment');
+                                $commentInput = is_string($oldComment) ? $oldComment : '';
+                            @endphp
                             <div class="mb-6 bg-gray-50 p-4 rounded-lg">
                                 <h3 class="font-semibold mb-3">レビューを投稿</h3>
-                                <form action="{{ route('reviews.store', $book) }}" method="POST" novalidate>
+                                @if (Route::has('reviews.store'))
+                                    <form action="{{ route('reviews.store', $book) }}" method="POST" novalidate>
+                                @else
+                                    <div><fieldset disabled>
+                                @endif
                                     @csrf
                                     <div class="mb-4">
                                         <label for="rating" class="block text-sm font-medium text-gray-700 mb-1">評価</label>
                                         <select name="rating" id="rating" class="border-gray-300 rounded-md shadow-sm">
                                             <option value="">選択してください</option>
                                             @for($i = 5; $i >= 1; $i--)
-                                                <option value="{{ $i }}" {{ old('rating') == $i ? 'selected' : '' }}>
+                                                <option value="{{ $i }}" {{ $selectedRating === (string) $i ? 'selected' : '' }}>
                                                     {{ str_repeat('★', $i) }}{{ str_repeat('☆', 5 - $i) }} ({{ $i }})
                                                 </option>
                                             @endfor
@@ -121,7 +161,7 @@
                                         <label for="comment" class="block text-sm font-medium text-gray-700 mb-1">コメント</label>
                                         <textarea name="comment" id="comment" rows="3"
                                             class="border-gray-300 rounded-md shadow-sm w-full"
-                                            placeholder="この書籍の感想を書いてください">{{ old('comment') }}</textarea>
+                                            placeholder="この書籍の感想を書いてください">{{ $commentInput }}</textarea>
                                         @error('comment')
                                             <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
                                         @enderror
@@ -131,7 +171,11 @@
                                             投稿する
                                         </button>
                                     </div>
-                                </form>
+                                @if (Route::has('reviews.store'))
+                                    </form>
+                                @else
+                                    </fieldset></div>
+                                @endif
                             </div>
                         @else
                             <p class="mb-6 text-gray-600">
@@ -161,7 +205,11 @@
                                             <!-- いいねボタン -->
                                             @auth
                                                 @if(Auth::user()->likedReviews->contains($review->id))
-                                                    <form action="{{ route('reviews.like', $review) }}" method="POST" class="inline" novalidate>
+                                                    @if (Route::has('reviews.like') && Auth::user()->can('like', $review))
+                                                        <form action="{{ route('reviews.like', $review) }}" method="POST" class="inline" novalidate>
+                                                    @else
+                                                        <div><fieldset disabled>
+                                                    @endif
                                                         @csrf
                                                         <button type="submit" class="text-blue-500 hover:text-blue-700 text-sm flex items-center">
                                                             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-1" fill="currentColor" viewBox="0 0 20 20">
@@ -169,9 +217,17 @@
                                                             </svg>
                                                             いいね済み ({{ $review->likedByUsers->count() }})
                                                         </button>
-                                                    </form>
+                                                    @if (Route::has('reviews.like') && Auth::user()->can('like', $review))
+                                                        </form>
+                                                    @else
+                                                        </fieldset></div>
+                                                    @endif
                                                 @else
-                                                    <form action="{{ route('reviews.like', $review) }}" method="POST" class="inline" novalidate>
+                                                    @if (Route::has('reviews.like') && Auth::user()->can('like', $review))
+                                                        <form action="{{ route('reviews.like', $review) }}" method="POST" class="inline" novalidate>
+                                                    @else
+                                                        <div><fieldset disabled>
+                                                    @endif
                                                         @csrf
                                                         <button type="submit" class="text-gray-500 hover:text-blue-500 text-sm flex items-center">
                                                             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 20 20">
@@ -179,7 +235,11 @@
                                                             </svg>
                                                             いいね ({{ $review->likedByUsers->count() }})
                                                         </button>
-                                                    </form>
+                                                    @if (Route::has('reviews.like') && Auth::user()->can('like', $review))
+                                                        </form>
+                                                    @else
+                                                        </fieldset></div>
+                                                    @endif
                                                 @endif
                                             @else
                                                 <a href="{{ route('login') }}" class="text-gray-500 hover:text-blue-500 text-sm flex items-center">
@@ -193,14 +253,26 @@
                                             <!-- 編集・削除ボタン -->
                                             <div class="flex items-center gap-2">
                                                 @can('update', $review)
-                                                    <a href="{{ route('reviews.edit', $review) }}" class="text-sm text-gray-500 hover:text-gray-700">編集</a>
+                                                    @if (Route::has('reviews.edit'))
+                                                        <a href="{{ route('reviews.edit', $review) }}" class="text-sm text-gray-500 hover:text-gray-700">編集</a>
+                                                    @else
+                                                        <span aria-disabled="true" class="text-sm text-gray-500 hover:text-gray-700">編集</span>
+                                                    @endif
                                                 @endcan
                                                 @can('delete', $review)
-                                                    <form action="{{ route('reviews.destroy', $review) }}" method="POST" onsubmit="return confirm('本当に削除しますか？')" novalidate>
+                                                    @if (Route::has('reviews.destroy'))
+                                                        <form action="{{ route('reviews.destroy', $review) }}" method="POST" onsubmit="return confirm('本当に削除しますか？')" novalidate>
+                                                    @else
+                                                        <div><fieldset disabled>
+                                                    @endif
                                                         @csrf
                                                         @method('DELETE')
                                                         <button type="submit" class="text-sm text-red-500 hover:text-red-700">削除</button>
-                                                    </form>
+                                                    @if (Route::has('reviews.destroy'))
+                                                        </form>
+                                                    @else
+                                                        </fieldset></div>
+                                                    @endif
                                                 @endcan
                                             </div>
                                         </div>

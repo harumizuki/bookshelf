@@ -8,7 +8,11 @@
     <div class="py-12">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
             <div class="mb-4">
+                @if (Route::has('books.index'))
                 <a href="{{ route('books.index') }}" class="text-blue-600 hover:text-blue-800">← 書籍一覧に戻る</a>
+                @else
+                    <span aria-disabled="true" class="text-blue-600">← 書籍一覧に戻る</span>
+                @endif
             </div>
 
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
@@ -18,7 +22,11 @@
                     @else
                         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                             @foreach($books as $book)
-                                <a href="{{ route('books.show', $book) }}" class="block border rounded-lg p-4 shadow hover:shadow-lg transition">
+                                @if (Route::has('books.show'))
+                                    <a href="{{ route('books.show', $book) }}" class="block border rounded-lg p-4 shadow hover:shadow-lg transition">
+                                @else
+                                    <div class="block border rounded-lg p-4 shadow">
+                                @endif
                                     @if($book->image_url)
                                         <img src="{{ $book->image_url }}" alt="{{ $book->title }}" class="w-full h-48 object-cover mb-4 rounded">
                                     @else
@@ -35,7 +43,11 @@
                                             </span>
                                         @endforeach
                                     </div>
-                                </a>
+                                @if (Route::has('books.show'))
+                                    </a>
+                                @else
+                                    </div>
+                                @endif
                             @endforeach
                         </div>
 
